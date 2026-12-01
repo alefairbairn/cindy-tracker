@@ -12,18 +12,10 @@ No hay cuentas, no hay servidor y no hay deploy. Es una app de Vite para abrir e
 
 ```bash
 npm install
-cp .env.example .env
-```
-
-Abrí `.env` y cambiá `VITE_ACCESS_CODE`. El valor del ejemplo es un placeholder, no un código real: pongan uno entre ustedes y no lo suban. `.env` está en `.gitignore`.
-
-```bash
 npm run dev
 ```
 
-Entrá a la URL que imprime Vite (suele ser http://localhost:5173) y escribí el código.
-
-Si cambiás el `.env`, frená el servidor y volvé a correr `npm run dev`. Vite lee las variables al arrancar.
+Entrá a la URL que imprime Vite (suele ser http://localhost:5173). La pizarra abre directo, sin código.
 
 ## Probar en el teléfono
 
@@ -34,8 +26,6 @@ npm run dev -- --host
 ```
 
 Vite imprime una dirección **Network**, algo como `http://192.168.x.x:5173`. Abrila en el navegador del teléfono.
-
-La primera vez pide el código. Si ya entró bien en ese navegador, no lo vuelve a pedir: queda una marca, no el código. Si cambian el código, hay que entrar de nuevo. **Cerrar pizarra** saca esa marca en ese teléfono.
 
 ## Qué cuenta
 
@@ -97,15 +87,7 @@ Ejemplo:
 
 Esta app no trae ese servidor, no usa un servicio pago y no se deploya a ningún lado. Si la URL no responde, la pizarra sigue con la copia local y lo dice en pantalla. Al volver a conectar, se mezclan la copia local y la remota (gana el `updatedAt` de cada día) y se intenta guardar el resultado.
 
-Si la URL lleva un token, queda dentro del JavaScript, igual que el código de acceso.
-
-## El código de acceso no es seguridad
-
-No hay login. El código se compara en el navegador con `VITE_ACCESS_CODE`.
-
-Las variables `VITE_` se meten en el JavaScript del build. Cualquiera con el link puede abrir las herramientas del navegador y leer el código. Sirve para que no entre quien solo tiene el link. No esconde los datos.
-
-No hay un código real en el repo. Solo `.env.example`, con un placeholder.
+Si la URL lleva un token, queda dentro del JavaScript del build.
 
 ## Scripts
 
@@ -117,7 +99,7 @@ npm run build
 npm run preview
 ```
 
-`npm run build` también incrusta `VITE_ACCESS_CODE` en `dist/`. Esa carpeta no se commitea. No publiques `dist/` si el código es el de verdad.
+`dist/` no se sube a git.
 
 ## Carpetas
 
@@ -133,5 +115,5 @@ npm run preview
     ├── index.css
     ├── components/    pantallas, columnas y el disco que se parte
     ├── data/          localStorage y el almacén opcional
-    └── domain/        fechas, rachas, metas y la traba del código
+    └── domain/        fechas, rachas y metas
 ```

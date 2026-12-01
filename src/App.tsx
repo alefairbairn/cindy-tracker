@@ -1,19 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { ATHLETES, defaultLogDate, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
-import {
-  accessCode,
-  clearGateFlag,
-  codeMatches,
-  isGateOpen,
-  readGateFlag,
-  writeGateFlag,
-} from './domain/gate.ts'
 import { parseLogList, parseRoundsInput, saveDay, serializeBoard, type DayLog, type SaveDayError } from './domain/logs.ts'
 import { athleteStats, chalkComment } from './domain/stats.ts'
 import { loadBoard, saveBoard } from './data/board.ts'
 import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
-import { AccessGate } from './components/AccessGate.tsx'
 import { AthleteColumn } from './components/AthleteColumn.tsx'
 import { LogSheet, type LogDraft } from './components/LogSheet.tsx'
 import { PlateMark } from './components/PlateMark.tsx'
@@ -52,42 +43,10 @@ async function shareOrDownload(logs: DayLog[]): Promise<'shared' | 'downloaded' 
 }
 
 export default function App() {
-  const expected = accessCode()
-  const [unlocked, setUnlocked] = useState(() => isGateOpen(readGateFlag(), expected))
-
-  if (!unlocked) {
-    return (
-      <AccessGate
-        configured={expected.length > 0}
-        onUnlock={(typed) => {
-          if (!codeMatches(typed, expected)) return false
-          try {
-            writeGateFlag(expected)
-          } catch {
-            // Igual abrimos esta visita. Si el navegador bloquea storage, no queda recordado.
-          }
-          setUnlocked(true)
-          return true
-        }}
-      />
-    )
-  }
-
-  return (
-    <Board
-      onLock={() => {
-        try {
-          clearGateFlag()
-        } catch {
-          // Cerramos la vista igual.
-        }
-        setUnlocked(false)
-      }}
-    />
-  )
+  return <Board />
 }
 
-function Board({ onLock }: { onLock: () => void }) {
+function Board() {
   const [{ io, configWarning }] = useState(() => createBrowserIO())
   const [logs, setLogs] = useState<DayLog[] | null>(null)
   const [mode, setMode] = useState<'local' | 'shared'>('local')
@@ -322,10 +281,6 @@ function Board({ onLock }: { onLock: () => void }) {
               </label>
             </div>
           </section>
-
-          <button type="button" className="text-btn" onClick={onLock}>
-            Cerrar pizarra
-          </button>
         </div>
       </main>
 
