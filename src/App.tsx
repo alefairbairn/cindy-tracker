@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ATHLETES, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
+import { ATHLETES, athleteById, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
 import { parseLogList, saveDay, type DayLog } from './domain/logs.ts'
+import { roundsForEdit } from './domain/stats.ts'
 import { loadBoard, saveBoard } from './data/board.ts'
 import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
 import { AthleteColumn } from './components/AthleteColumn.tsx'
 import { PlateShatter } from './components/PlateShatter.tsx'
+import { SessionScreen } from './components/SessionScreen.tsx'
 
 function plateOf(id: AthleteId): PlateTone {
   return id === 'alejandro' ? 'blue' : 'red'
@@ -20,6 +22,7 @@ function Board() {
   const [mode, setMode] = useState<'local' | 'shared'>('local')
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
+  const [sessionId, setSessionId] = useState<AthleteId | null>(null)
   const saving = useRef(false)
 
   const refreshFromStore = useCallback(async () => {
@@ -92,24 +95,40 @@ function Board() {
     }
   }
 
+  const session = sessionId && logs ? athleteById(sessionId) : null
+
   return (
     <>
-      <main className="wrap">
-        <h1>Pepe vs Chule</h1>
-        {logs ? (
-          <div className="panels">
-            {ATHLETES.map((athlete) => (
-              <AthleteColumn
-                key={athlete.id}
-                athlete={athlete}
-                today={today}
-                logs={logs}
-                onSave={(date, rounds) => void onSave(athlete.id, date, rounds)}
-              />
-            ))}
-          </div>
-        ) : null}
-      </main>
+      {session ? (
+        <SessionScreen
+          athlete={session}
+          today={today}
+          initialRounds={roundsForEdit(logs ?? [], session.id, today)}
+          onCancel={() => setSessionId(null)}
+          onFinish={(rounds) => {
+            void onSave(session.id, today, rounds)
+            setSessionId(null)
+          }}
+        />
+      ) : (
+        <main className="wrap">
+          <h1>Pepe vs Chule</h1>
+          {logs ? (
+            <div className="panels">
+              {ATHLETES.map((athlete) => (
+                <AthleteColumn
+                  key={athlete.id}
+                  athlete={athlete}
+                  today={today}
+                  logs={logs}
+                  onSave={(date, rounds) => void onSave(athlete.id, date, rounds)}
+                  onPlan={() => setSessionId(athlete.id)}
+                />
+              ))}
+            </div>
+          ) : null}
+        </main>
+      )}
       <PlateShatter fx={fx} />
     </>
   )

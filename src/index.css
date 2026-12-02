@@ -176,16 +176,43 @@ h2 {
 
 .confirm { grid-column: 1 / -1; font-size: 1.8rem; }
 
-.timer { margin-top: 0.8rem; text-align: center; }
+.session {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding:
+    calc(1.2rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-right))
+    calc(1.2rem + env(safe-area-inset-bottom))
+    calc(1rem + env(safe-area-inset-left));
+  background: #070707;
+}
+
+.session-stepper,
+.session .timer {
+  width: min(100%, 420px);
+}
+
+.session .step-value { font-size: clamp(5rem, 28vw, 8rem); }
+.session .step { min-height: 76px; font-size: 3rem; }
+
+.timer { text-align: center; }
 .series, .countdown {
   font-family: var(--font-num);
   line-height: 0.9;
   color: var(--red);
 }
-.series { font-size: clamp(2.4rem, 12vw, 3.4rem); }
-.countdown { font-size: clamp(3.2rem, 16vw, 4.6rem); margin-top: 0.2rem; }
-.panel[data-plate="blue"] .series,
-.panel[data-plate="blue"] .countdown { color: var(--blue); }
+.series { font-size: clamp(4rem, 22vw, 6.5rem); }
+.countdown { font-size: clamp(5.5rem, 30vw, 8.5rem); margin-top: 0.35rem; }
+.session[data-plate="blue"] .step-value,
+.session[data-plate="blue"] .series,
+.session[data-plate="blue"] .countdown { color: var(--blue); }
+.session[data-plate="blue"] .confirm {
+  background: var(--blue);
+  box-shadow: 0 3px 0 #12386f;
+}
 .timer-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
