@@ -200,9 +200,8 @@ export function SessionScreen({
           <p className="series">
             {snap.series}/{mode.rounds}
           </p>
-          <div className="timer-center">
-            <p className="countdown">{formatClock(snap.remainingMs)}</p>
-            <div className="timer-actions">
+          <p className="countdown">{formatClock(snap.remainingMs)}</p>
+          <div className="timer-actions">
             <button
               type="button"
               className="step"
@@ -225,7 +224,6 @@ export function SessionScreen({
             <button type="button" className="step" onClick={onCancel}>
               Cancelar
             </button>
-            </div>
           </div>
         </div>
       ) : null}

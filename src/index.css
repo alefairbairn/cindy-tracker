@@ -200,23 +200,23 @@ h2 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
 }
 
 .session-run .timer {
   flex: 1;
-  display: flex;
-  flex-direction: column;
   width: min(100%, 480px);
+  display: grid;
+  grid-template-rows: 1fr 1fr 1fr;
+  align-items: center;
+  justify-items: center;
 }
 
-.session-run .series { margin-top: 0.1rem; }
+.session-run .series,
+.session-run .countdown { margin: 0; }
 
-.timer-center {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+.session-run .timer-actions {
+  width: 100%;
+  margin-top: 0;
 }
 
 .ready-count {
