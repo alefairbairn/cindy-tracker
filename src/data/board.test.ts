@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadBoard, saveBoard, type BoardIO } from './board.ts'
+import { DEFAULT_GOALS } from '../domain/logs.ts'
 import type { DayLog } from '../domain/logs.ts'
 
 const eloy: DayLog = {
@@ -39,10 +40,10 @@ function setup(options: {
       if (options.failRead) throw new Error('read')
       return { logs: remote }
     }
-    io.writeRemote = async (logs) => {
+    io.writeRemote = async (board) => {
       writes += 1
       if (options.failWrite) throw new Error('write')
-      remote = logs
+      remote = board.logs
     }
   }
   return {
@@ -57,9 +58,15 @@ describe('capa de datos', () => {
   it('sin remoto usa solo la copia local', async () => {
     const env = setup({ local: [eloy] })
     const snapshot = await loadBoard(env.io)
-    expect(snapshot).toEqual({ logs: [eloy], mode: 'local', warning: null })
+    expect(snapshot).toEqual({
+      logs: [eloy],
+      goals: DEFAULT_GOALS,
+      goalsUpdatedAt: '',
+      mode: 'local',
+      warning: null,
+    })
     const saved = await saveBoard(env.io, [eloy, alejandroNewer])
-    expect(saved).toEqual({ ok: true, warning: null, logs: [eloy, alejandroNewer] })
+    expect(saved).toMatchObject({ ok: true, warning: null, logs: [eloy, alejandroNewer] })
     expect(env.local()).toEqual([eloy, alejandroNewer])
   })
 
@@ -104,6 +111,36 @@ describe('capa de datos', () => {
     expect(saved.warning).toMatch(/ni acá ni en el almacén/)
   })
 
+  it('no pierde el día de Supabase al refrescar', async () => {
+    const painted = {
+      athleteId: 'alejandro' as const,
+      date: '2026-12-01',
+      rounds: 12,
+      updatedAt: '2026-12-02T03:59:30.898Z',
+    }
+    const env = setup({ local: [painted], remote: [] })
+    env.io.readBase = () => [painted]
+    env.io.readRemote = async () => [{ logs: [painted] }]
+    const snapshot = await loadBoard(env.io)
+    expect(snapshot.logs).toEqual([painted])
+    expect(snapshot.goals).toEqual(DEFAULT_GOALS)
+  })
+
+  it('guarda la meta más nueva sin tocar los días', async () => {
+    const env = setup({ local: [eloy], remote: [eloy] })
+    let storedGoals = { goals: DEFAULT_GOALS, goalsUpdatedAt: '2026-12-01T00:00:00.000Z' }
+    env.io.readGoals = () => storedGoals
+    env.io.writeGoals = (goals, goalsUpdatedAt) => {
+      storedGoals = { goals, goalsUpdatedAt }
+    }
+    env.io.readBase = () => [eloy]
+    env.io.writeGoals?.( { eloy: 22, alejandro: 20 }, '2026-12-02T12:00:00.000Z')
+    const saved = await saveBoard(env.io, [eloy])
+    expect(saved.logs).toEqual([eloy])
+    expect(saved.goals).toEqual({ eloy: 22, alejandro: 20 })
+    expect(env.remote()).toEqual([eloy])
+  })
+
   it('no pisa el día que el otro teléfono cargó mientras tanto', async () => {
     const env = setup({ local: [], remote: [] })
     let base: DayLog[] = []
@@ -115,8 +152,8 @@ describe('capa de datos', () => {
     expect(first.logs).toEqual([eloy])
     let remoteNow = [eloy, alejandroNewer]
     env.io.readRemote = async () => ({ logs: remoteNow })
-    env.io.writeRemote = async (logs) => {
-      remoteNow = logs
+    env.io.writeRemote = async (board) => {
+      remoteNow = board.logs
     }
     const second = await saveBoard(env.io, [eloy])
     expect(second.logs).toEqual([alejandroNewer, eloy])

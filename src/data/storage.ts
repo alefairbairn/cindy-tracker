@@ -1,5 +1,4 @@
-import type { DayLog } from '../domain/logs.ts'
-import { parseLogList } from '../domain/logs.ts'
+import { parseBoardDocument, parseLogList, type BoardDocument, type DayLog, type Goals } from '../domain/logs.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 import { readSupabaseBoard, readSupabaseConfig, writeSupabaseBoard } from './supabase.ts'
 import type { BoardIO } from './board.ts'
@@ -7,18 +6,36 @@ import type { BoardIO } from './board.ts'
 export const LOG_STORAGE_KEY = 'cindy-tracker.logs.v1'
 export const SYNC_BASE_KEY = 'cindy-tracker.sync-base.v1'
 
-export function readLocalLogs(): DayLog[] {
+function readLocalDocument(): BoardDocument {
   try {
     const raw = localStorage.getItem(LOG_STORAGE_KEY)
-    if (!raw) return []
-    return parseLogList(JSON.parse(raw) as unknown)
+    if (!raw) return parseBoardDocument(null)
+    return parseBoardDocument(JSON.parse(raw) as unknown)
   } catch {
-    return []
+    return parseBoardDocument(null)
   }
 }
 
+function writeLocalDocument(patch: Partial<BoardDocument>): void {
+  const current = readLocalDocument()
+  localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify({ ...current, ...patch }))
+}
+
+export function readLocalLogs(): DayLog[] {
+  return readLocalDocument().logs
+}
+
 export function writeLocalLogs(logs: DayLog[]): void {
-  localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify({ logs }))
+  writeLocalDocument({ logs })
+}
+
+export function readLocalGoals(): Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'> {
+  const document = readLocalDocument()
+  return { goals: document.goals, goalsUpdatedAt: document.goalsUpdatedAt }
+}
+
+export function writeLocalGoals(goals: Goals, goalsUpdatedAt: string): void {
+  writeLocalDocument({ goals, goalsUpdatedAt })
 }
 
 export function readSyncBase(): DayLog[] {
@@ -45,6 +62,8 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
   const io: BoardIO = {
     readLocal: readLocalLogs,
     writeLocal: writeLocalLogs,
+    readGoals: readLocalGoals,
+    writeGoals: writeLocalGoals,
     readBase: readSyncBase,
     writeBase: writeSyncBase,
   }
@@ -57,7 +76,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
   if (supabase.config) {
     const config = supabase.config
     io.readRemote = () => readSupabaseBoard(config)
-    io.writeRemote = (logs) => writeSupabaseBoard(config, logs)
+    io.writeRemote = (board) => writeSupabaseBoard(config, board)
     return { io, configWarning: null }
   }
 
@@ -85,7 +104,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
     return (await response.json()) as unknown
   }
 
-  io.writeRemote = async (logs) => {
+  io.writeRemote = async (board) => {
     const response = await fetch(url, {
       method: 'PUT',
       cache: 'no-store',
@@ -93,7 +112,11 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ logs }),
+      body: JSON.stringify({
+        logs: board.logs,
+        goals: board.goals,
+        goalsUpdatedAt: board.goalsUpdatedAt,
+      }),
     })
     if (!response.ok) throw new Error(`PUT ${response.status}`)
   }

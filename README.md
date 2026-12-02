@@ -92,14 +92,26 @@ Esas variables `VITE_` quedan dentro del JavaScript público. La clave anon est�
 
 Para probar en la computadora, las mismas dos variables van en `.env` (no se sube a git). Hay que reiniciar `npm run dev`.
 
-Al guardar, cada teléfono lee la pizarra remota, la mezcla con la suya y vuelve a escribir. Un día que solo cambió uno se respeta, incluso si lo borró. Si los dos editaron el mismo día, queda el `updatedAt` más nuevo. Con la pestaña abierta, se vuelve a leer cada 20 segundos. Si Supabase no responde, se usa la copia de este teléfono y lo dice en pantalla.
+Al guardar, cada teléfono lee la pizarra remota, la mezcla con la suya y vuelve a escribir. Un día que solo cambió uno se respeta, incluso si lo borró. Si los dos editaron el mismo día, queda el `updatedAt` más nuevo. Con la pestaña abierta, se vuelve a leer cada 20 segundos. Si Supabase no responde, se usa la copia de este teléfono.
+
+No hace falta cambiar la tabla. Las metas viven dentro del mismo `logs` jsonb. Un array viejo sigue leyéndose. Cuando hay metas, el valor queda así:
+
+```json
+{
+  "logs": [{ "date": "2026-12-01", "rounds": 12, "athleteId": "alejandro", "updatedAt": "2026-12-02T03:59:30.898Z" }],
+  "goals": { "alejandro": 20, "eloy": 25 },
+  "goalsUpdatedAt": "2026-12-02T12:00:00.000Z"
+}
+```
+
+Las metas arrancan en 20 para Chule y 25 para Pepe. Si los dos las cambian, gana el `goalsUpdatedAt` más nuevo. "No hice ese día" no borra la clave: deja `deleted: true` y `rounds: 0` con un `updatedAt` más nuevo, para que el otro teléfono no vuelva a pintar ese día.
 
 ### Endpoint propio (alternativa)
 
 `VITE_SHARED_STORE_URL` sigue disponible si ya tienen un servidor:
 
-- `GET` devuelve `{ "logs": [ ... ] }` o un array directo.
-- `PUT` recibe `{ "logs": [ ... ] }` con `Content-Type: application/json`.
+- `GET` devuelve `{ "logs": [ ... ] }`, el objeto con `goals`, o un array directo.
+- `PUT` recibe `{ "logs", "goals", "goalsUpdatedAt" }` con `Content-Type: application/json`.
 - CORS tiene que permitir el origen del teléfono.
 - Cada log lleva `athleteId` (`eloy` o `alejandro`), `date` (`YYYY-MM-DD` de diciembre 2026), `rounds` (entero de 1 a 99) y `updatedAt` (ISO).
 

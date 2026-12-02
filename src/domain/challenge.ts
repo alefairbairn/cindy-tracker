@@ -43,10 +43,23 @@ export function countsAsDone(rounds: number): boolean {
   return Number.isInteger(rounds) && rounds >= MIN_COUNTED_ROUNDS
 }
 
+export function calendarISO(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export function todayISO(now = new Date()): string {
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const year = parts.find((part) => part.type === 'year')?.value ?? '0000'
+  const month = parts.find((part) => part.type === 'month')?.value ?? '01'
+  const day = parts.find((part) => part.type === 'day')?.value ?? '01'
   return `${year}-${month}-${day}`
 }
 
@@ -54,19 +67,20 @@ export function addDays(iso: string, delta: number): string {
   const [year, month, day] = iso.split('-').map(Number)
   const date = new Date(year, month - 1, day)
   date.setDate(date.getDate() + delta)
-  return todayISO(date)
+  return calendarISO(date)
 }
 
 export function defaultLogDate(now = new Date()): string {
   return todayISO(now)
 }
 
-export type DayMark = 'done' | 'missed' | 'today' | 'future'
+export type DayMark = 'done' | 'open' | 'today' | 'future'
 
 export interface CalendarCell {
   date: string
   day: number
   mark: DayMark
+  today: boolean
 }
 
 export function monthGrid(today: string, counted: ReadonlySet<string>): Array<CalendarCell | null> {
@@ -80,9 +94,9 @@ export function monthGrid(today: string, counted: ReadonlySet<string>): Array<Ca
     let mark: DayMark
     if (date > today) mark = 'future'
     else if (counted.has(date)) mark = 'done'
-    else if (date < today) mark = 'missed'
-    else mark = 'today'
-    cells.push({ date, day, mark })
+    else if (date === today) mark = 'today'
+    else mark = 'open'
+    cells.push({ date, day, mark, today: date === today })
   }
   return cells
 }

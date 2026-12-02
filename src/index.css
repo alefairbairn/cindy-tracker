@@ -71,7 +71,38 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 1.4rem;
-  margin-top: 1rem;
+  margin-top: 2.6rem;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.who h2 { font-size: clamp(1.45rem, 6.4vw, 2.15rem); }
+
+.panel[data-plate="red"] h2 { color: var(--red-deep); }
+.panel[data-plate="blue"] h2 { color: var(--blue); }
+
+.mini {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--chalk);
+  font-family: var(--font-num);
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.fact {
+  margin-top: 0.45rem;
+  text-align: center;
+  color: var(--chalk-dim);
+  font-size: 1.2rem;
 }
 
 .panel { min-width: 0; }
@@ -106,21 +137,12 @@ h2 {
   box-shadow: inset 0 0 0 2px var(--chalk);
 }
 
-.day-missed {
-  color: #ff8d8d;
-  background: rgba(225, 6, 0, 0.16);
-}
-
 .day-done {
   color: #fff8f4;
   background: var(--red-deep);
 }
 
 .panel[data-plate="blue"] .day-done { background: var(--blue); }
-.panel[data-plate="blue"] .day-missed {
-  color: #9ec0ff;
-  background: rgba(47, 123, 255, 0.16);
-}
 
 .log-btn, .confirm, .step {
   min-height: 64px;
@@ -175,6 +197,13 @@ h2 {
 .panel[data-plate="blue"] .step-value { color: var(--blue); }
 
 .confirm { grid-column: 1 / -1; font-size: 1.8rem; }
+
+.stepper .clear {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  font-family: var(--font-chalk);
+  font-size: 1.45rem;
+}
 
 .session {
   position: fixed;

@@ -19,7 +19,7 @@ function index(logs: DayLog[]): Map<string, DayLog> {
 function same(left: DayLog | undefined, right: DayLog | undefined): boolean {
   if (!left && !right) return true
   if (!left || !right) return false
-  return left.rounds === right.rounds && left.updatedAt === right.updatedAt
+  return left.rounds === right.rounds && left.updatedAt === right.updatedAt && Boolean(left.deleted) === Boolean(right.deleted)
 }
 
 function newer(local: DayLog, remote: DayLog): DayLog {

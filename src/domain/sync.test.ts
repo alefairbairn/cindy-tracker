@@ -45,4 +45,17 @@ describe('mergeSyncedBoard', () => {
     expect(mergeSyncedBoard([eloy], [], [edited])).toEqual([edited])
     expect(mergeSyncedBoard([eloy], [edited], [])).toEqual([edited])
   })
+
+  it('una lápida más nueva gana aunque el otro teléfono no tenga base', () => {
+    const tombstone = {
+      ...eloy,
+      rounds: 0,
+      deleted: true,
+      updatedAt: '2026-12-02T20:00:00.000Z',
+    }
+    expect(mergeSyncedBoard([], [tombstone], [eloy])).toEqual([tombstone])
+    expect(mergeSyncedBoard([], [eloy], [tombstone])).toEqual([tombstone])
+    const dropped = mergeSyncedBoard([], [eloy], [])
+    expect(dropped).toEqual([eloy])
+  })
 })

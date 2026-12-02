@@ -19,17 +19,47 @@ export interface AthleteStats {
 }
 
 export function indexByDay(logs: DayLog[], athleteId: AthleteId, month?: string): Map<string, DayLog> {
-  const map = new Map<string, DayLog>()
+  const winners = new Map<string, DayLog>()
   for (const log of logs) {
     if (log.athleteId !== athleteId) continue
-    if (!isRealDate(log.date) || !Number.isInteger(log.rounds) || log.rounds < 1) continue
+    if (!isRealDate(log.date)) continue
+    if (!log.deleted && (!Number.isInteger(log.rounds) || log.rounds < 1)) continue
     if (month && !log.date.startsWith(`${month}-`)) continue
-    const previous = map.get(log.date)
-    if (!previous || log.updatedAt >= previous.updatedAt) {
-      map.set(log.date, log)
-    }
+    const previous = winners.get(log.date)
+    if (!previous || log.updatedAt >= previous.updatedAt) winners.set(log.date, log)
+  }
+  const map = new Map<string, DayLog>()
+  for (const [date, log] of winners) {
+    if (!log.deleted) map.set(date, log)
   }
   return map
+}
+
+export interface DayHighlight {
+  date: string
+  rounds: number
+}
+
+export function monthHighlights(
+  logs: DayLog[],
+  athleteId: AthleteId,
+  month: string,
+): { record: DayHighlight | null; last: DayHighlight | null } {
+  const days = [...indexByDay(logs, athleteId, month).values()]
+  let record: DayHighlight | null = null
+  for (const log of days) {
+    if (!record || log.rounds > record.rounds || (log.rounds === record.rounds && log.date > record.date)) {
+      record = { date: log.date, rounds: log.rounds }
+    }
+  }
+  const done = days
+    .filter((log) => countsAsDone(log.rounds))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+  const latest = done[0]
+  return {
+    record,
+    last: latest ? { date: latest.date, rounds: latest.rounds } : null,
+  }
 }
 
 export function countedDates(logs: DayLog[], athleteId: AthleteId, month: string): Set<string> {

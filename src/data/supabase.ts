@@ -1,4 +1,4 @@
-import { parseLogList, type DayLog } from '../domain/logs.ts'
+import { parseLogList, type BoardDocument, type DayLog } from '../domain/logs.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 
 export const SUPABASE_ROW_ID = 'board'
@@ -65,7 +65,7 @@ export async function readSupabaseBoard(config: SupabaseConfig): Promise<unknown
   return (await response.json()) as unknown
 }
 
-export async function writeSupabaseBoard(config: SupabaseConfig, logs: DayLog[]): Promise<void> {
+export async function writeSupabaseBoard(config: SupabaseConfig, board: BoardDocument): Promise<void> {
   const response = await fetch(boardUrl(config, 'on_conflict=id'), {
     method: 'POST',
     cache: 'no-store',
@@ -73,7 +73,14 @@ export async function writeSupabaseBoard(config: SupabaseConfig, logs: DayLog[])
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=minimal',
     }),
-    body: JSON.stringify({ id: SUPABASE_ROW_ID, logs }),
+    body: JSON.stringify({
+      id: SUPABASE_ROW_ID,
+      logs: {
+        logs: board.logs,
+        goals: board.goals,
+        goalsUpdatedAt: board.goalsUpdatedAt,
+      },
+    }),
   })
   if (!response.ok) throw new Error(`POST ${response.status}`)
 }

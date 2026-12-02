@@ -1,5 +1,7 @@
 export const SESSION_MS = 20 * 60 * 1000
 export const READY_MS = 5000
+export const COUNTDOWN_BEEP = { hz: 880, ms: 150 }
+export const SERIES_BEEP = { hz: 1320, ms: 500 }
 
 /** 5, 4, 3, 2, 1 from a start timestamp. Null when the 20 minutes should begin. */
 export function readyCount(startedAt: number, now: number): number | null {
@@ -54,4 +56,27 @@ export function timerSnapshot(input: {
 
 export function roundsAfterSession(outcome: 'finished' | 'cancelled', count: number): number | null {
   return outcome === 'finished' ? count : null
+}
+
+export type WorkoutCue =
+  | { at: number; kind: 'tick' }
+  | { at: number; kind: 'series'; series: number }
+  | { at: number; kind: 'segundita' }
+
+export function workoutCues(count: number): WorkoutCue[] {
+  const interval = intervalMs(count)
+  const cues: WorkoutCue[] = []
+  for (let series = 2; series <= count; series += 1) {
+    const start = (series - 1) * interval
+    if (start - 3000 >= 0) cues.push({ at: start - 3000, kind: 'tick' })
+    if (start - 2000 >= 0) cues.push({ at: start - 2000, kind: 'tick' })
+    if (start - 1000 >= 0) cues.push({ at: start - 1000, kind: 'tick' })
+    cues.push({ at: start, kind: 'series', series })
+    if (series === 2) cues.push({ at: start, kind: 'segundita' })
+  }
+  return cues
+}
+
+export function cuesBetween(count: number, fromMs: number, toMs: number): WorkoutCue[] {
+  return workoutCues(count).filter((cue) => cue.at > fromMs && cue.at <= toMs)
 }

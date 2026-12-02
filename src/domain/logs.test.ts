@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearDay,
+  DEFAULT_GOALS,
   logsEqual,
+  mergeGoals,
   mergeLogs,
+  parseBoardDocument,
   parseLogList,
   parseRoundsInput,
   removeLog,
   saveDay,
   serializeBoard,
+  type BoardDocument,
   type DayLog,
 } from './logs.ts'
 
@@ -120,5 +125,61 @@ describe('registros', () => {
   it('serializa el tablero para pasarlo de teléfono', () => {
     const json = serializeBoard([eloy, alejandro])
     expect(parseLogList(JSON.parse(json) as unknown)).toEqual([alejandro, eloy])
+  })
+
+  it('lee un array viejo y también metas adentro del mismo jsonb', () => {
+    const painted = {
+      date: '2026-12-01',
+      rounds: 12,
+      athleteId: 'alejandro',
+      updatedAt: '2026-12-02T03:59:30.898Z',
+    }
+    expect(parseBoardDocument([painted]).logs).toEqual([painted])
+    expect(parseBoardDocument([painted]).goals).toEqual(DEFAULT_GOALS)
+    const wrapped = parseBoardDocument([
+      {
+        logs: {
+          logs: [painted],
+          goals: { alejandro: 18, eloy: 30 },
+          goalsUpdatedAt: '2026-12-02T12:00:00.000Z',
+        },
+      },
+    ])
+    expect(wrapped.logs).toEqual([painted])
+    expect(wrapped.goals).toEqual({ alejandro: 18, eloy: 30 })
+    expect(wrapped.goalsUpdatedAt).toBe('2026-12-02T12:00:00.000Z')
+  })
+
+  it('la meta más nueva gana entera', () => {
+    const older: BoardDocument = {
+      logs: [],
+      goals: { eloy: 25, alejandro: 20 },
+      goalsUpdatedAt: '2026-12-02T10:00:00.000Z',
+    }
+    const newer: BoardDocument = {
+      logs: [],
+      goals: { eloy: 22, alejandro: 21 },
+      goalsUpdatedAt: '2026-12-02T11:00:00.000Z',
+    }
+    expect(mergeGoals(older, newer)).toEqual({
+      goals: newer.goals,
+      goalsUpdatedAt: newer.goalsUpdatedAt,
+    })
+    expect(mergeGoals(newer, older).goals).toEqual(newer.goals)
+    expect(mergeGoals({ ...older, goalsUpdatedAt: '' }, newer).goalsUpdatedAt).toBe(newer.goalsUpdatedAt)
+  })
+
+  it('marcar un día como no hecho deja una lápida', () => {
+    const cleared = clearDay([eloy], 'eloy', eloy.date, '2026-12-03T10:00:00.000Z')
+    expect(cleared).toEqual([
+      {
+        athleteId: 'eloy',
+        date: eloy.date,
+        rounds: 0,
+        updatedAt: '2026-12-03T10:00:00.000Z',
+        deleted: true,
+      },
+    ])
+    expect(logsEqual(cleared, [eloy])).toBe(false)
   })
 })

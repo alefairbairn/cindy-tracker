@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { playShout, unlockShout } from '../audio/shout.ts'
 import type { Athlete } from '../domain/challenge.ts'
-import { formatClock, readyCount, timerSnapshot, workoutStart, type TimerSnapshot } from '../domain/timer.ts'
+import {
+  COUNTDOWN_BEEP,
+  cuesBetween,
+  formatClock,
+  readyCount,
+  SERIES_BEEP,
+  timerSnapshot,
+  workoutStart,
+  type TimerSnapshot,
+} from '../domain/timer.ts'
 
 type SessionMode =
   | { kind: 'plan'; rounds: number }
@@ -8,6 +18,25 @@ type SessionMode =
   | { kind: 'timer'; rounds: number; startedAt: number; pausedMs: number; pausedAt: number | null }
 
 type WakeLock = { release: () => Promise<void> }
+
+function tone(frequency: number, seconds: number) {
+  try {
+    const ctx = new AudioContext()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'square'
+    osc.frequency.value = frequency
+    gain.gain.setValueAtTime(0.08, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + seconds)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + seconds)
+    osc.onended = () => void ctx.close()
+  } catch {
+    // El beep es opcional si el navegador bloquea el audio.
+  }
+}
 
 function cue() {
   try {
@@ -109,7 +138,7 @@ export function SessionScreen({
 
   useEffect(() => {
     if (timerStartedAt === 0) return
-    const announced = { current: 0 }
+    const announced = { current: -1 }
     const saved = { current: false }
     let lock: WakeLock | null = null
 
@@ -130,9 +159,13 @@ export function SessionScreen({
         count: current.rounds,
       })
       setSnap(next)
-      if (!current.pausedAt && next.series > announced.current) {
-        announced.current = next.series
-        cue()
+      if (!current.pausedAt) {
+        for (const item of cuesBetween(current.rounds, announced.current, next.elapsedMs)) {
+          if (item.kind === 'tick') tone(COUNTDOWN_BEEP.hz, COUNTDOWN_BEEP.ms / 1000)
+          else if (item.kind === 'series') tone(SERIES_BEEP.hz, SERIES_BEEP.ms / 1000)
+          else playShout()
+        }
+        announced.current = next.elapsedMs
       }
       if (next.finished && !saved.current) {
         saved.current = true
@@ -183,7 +216,10 @@ export function SessionScreen({
           <button
             type="button"
             className="primary confirm"
-            onClick={() => setMode({ kind: 'ready', rounds: mode.rounds, startedAt: Date.now() })}
+            onClick={() => {
+              unlockShout()
+              setMode({ kind: 'ready', rounds: mode.rounds, startedAt: Date.now() })
+            }}
           >
             Empezar
           </button>

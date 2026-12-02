@@ -1,18 +1,30 @@
-import { logsEqual, parseLogList, type DayLog } from '../domain/logs.ts'
+import {
+  DEFAULT_GOALS,
+  logsEqual,
+  mergeGoals,
+  parseBoardDocument,
+  type BoardDocument,
+  type DayLog,
+  type Goals,
+} from '../domain/logs.ts'
 import { mergeSyncedBoard } from '../domain/sync.ts'
 
 export interface BoardIO {
   readLocal: () => DayLog[]
   writeLocal: (logs: DayLog[]) => void
+  readGoals?: () => Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'>
+  writeGoals?: (goals: Goals, goalsUpdatedAt: string) => void
   /** Última pizarra que este teléfono dejó sincronizada. Vacío si nunca sincronizó. */
   readBase?: () => DayLog[]
   writeBase?: (logs: DayLog[]) => void
   readRemote?: () => Promise<unknown>
-  writeRemote?: (logs: DayLog[]) => Promise<void>
+  writeRemote?: (board: BoardDocument) => Promise<void>
 }
 
 export interface BoardSnapshot {
   logs: DayLog[]
+  goals: Goals
+  goalsUpdatedAt: string
   mode: 'local' | 'shared'
   warning: string | null
 }
@@ -21,6 +33,8 @@ export interface SaveResult {
   ok: boolean
   warning: string | null
   logs: DayLog[]
+  goals: Goals
+  goalsUpdatedAt: string
 }
 
 const OFFLINE =
@@ -32,44 +46,68 @@ const SAVE_LOCAL_ONLY_REMOTE =
 const SAVE_NONE = 'No pude guardar ni acá ni en el almacén compartido.'
 const SAVE_LOCAL = 'Este teléfono no dejó guardar. Capaz el navegador bloquea el almacenamiento.'
 
-function synced(io: BoardIO, local: DayLog[], remoteBody: unknown): DayLog[] {
-  const remote = parseLogList(remoteBody)
-  const base = io.readBase?.() ?? []
-  return mergeSyncedBoard(base, local, remote)
+function localGoals(io: BoardIO): Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'> {
+  return io.readGoals?.() ?? { goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '' }
 }
 
-function remember(io: BoardIO, logs: DayLog[]): boolean {
+function synced(io: BoardIO, local: DayLog[], remoteBody: unknown): BoardDocument {
+  const remote = parseBoardDocument(remoteBody)
+  const base = io.readBase?.() ?? []
+  const goals = mergeGoals({ logs: [], ...localGoals(io) }, remote)
+  return {
+    logs: mergeSyncedBoard(base, local, remote.logs),
+    goals: goals.goals,
+    goalsUpdatedAt: goals.goalsUpdatedAt,
+  }
+}
+
+function remember(io: BoardIO, board: BoardDocument): boolean {
   let localOk = true
   try {
-    io.writeLocal(logs)
+    io.writeLocal(board.logs)
   } catch {
     localOk = false
   }
   try {
-    io.writeBase?.(logs)
+    io.writeGoals?.(board.goals, board.goalsUpdatedAt)
   } catch {
-    // La base es solo para el próximo merge. La pizarra igual quedó en local o remoto.
+    localOk = false
+  }
+  try {
+    io.writeBase?.(board.logs)
+  } catch {
+    // La base es solo para el próximo merge.
   }
   return localOk
 }
 
+function sameRemote(board: BoardDocument, remote: BoardDocument): boolean {
+  return (
+    logsEqual(board.logs, remote.logs) &&
+    board.goals.eloy === remote.goals.eloy &&
+    board.goals.alejandro === remote.goals.alejandro &&
+    board.goalsUpdatedAt === remote.goalsUpdatedAt
+  )
+}
+
 export async function loadBoard(io: BoardIO): Promise<BoardSnapshot> {
   const local = io.readLocal()
+  const goals = localGoals(io)
   if (!io.readRemote || !io.writeRemote) {
-    return { logs: local, mode: 'local', warning: null }
+    return { logs: local, ...goals, mode: 'local', warning: null }
   }
 
   try {
     const remoteBody = await io.readRemote()
-    const remote = parseLogList(remoteBody)
+    const remote = parseBoardDocument(remoteBody)
     const merged = synced(io, local, remoteBody)
-    if (!logsEqual(merged, remote)) {
+    if (!sameRemote(merged, remote)) {
       await io.writeRemote(merged)
     }
     remember(io, merged)
-    return { logs: merged, mode: 'shared', warning: null }
+    return { ...merged, mode: 'shared', warning: null }
   } catch {
-    return { logs: local, mode: 'shared', warning: OFFLINE }
+    return { logs: local, ...goals, mode: 'shared', warning: OFFLINE }
   }
 }
 
@@ -81,28 +119,29 @@ export async function saveBoard(io: BoardIO, logs: DayLog[]): Promise<SaveResult
     localOk = false
   }
 
+  const goals = localGoals(io)
   if (!io.readRemote || !io.writeRemote) {
     return localOk
-      ? { ok: true, warning: null, logs }
-      : { ok: false, warning: SAVE_LOCAL, logs }
+      ? { ok: true, warning: null, logs, ...goals }
+      : { ok: false, warning: SAVE_LOCAL, logs, ...goals }
   }
 
   try {
     const remoteBody = await io.readRemote()
-    const remote = parseLogList(remoteBody)
+    const remote = parseBoardDocument(remoteBody)
     const merged = synced(io, logs, remoteBody)
-    if (!logsEqual(merged, remote)) {
+    if (!sameRemote(merged, remote)) {
       await io.writeRemote(merged)
     }
     const remembered = remember(io, merged)
     return {
       ok: true,
       warning: remembered ? null : SAVE_LOCAL_ONLY_REMOTE,
-      logs: merged,
+      ...merged,
     }
   } catch {
     return localOk
-      ? { ok: true, warning: SAVE_REMOTE, logs }
-      : { ok: false, warning: SAVE_NONE, logs }
+      ? { ok: true, warning: SAVE_REMOTE, logs, ...goals }
+      : { ok: false, warning: SAVE_NONE, logs, ...goals }
   }
 }

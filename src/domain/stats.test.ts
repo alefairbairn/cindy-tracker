@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { athleteStats, chalkComment, currentStreak, lastLoggedRounds, longestStreak, percentToward } from './stats.ts'
+import {
+  athleteStats,
+  chalkComment,
+  countedDates,
+  currentStreak,
+  lastLoggedRounds,
+  longestStreak,
+  monthHighlights,
+  percentToward,
+} from './stats.ts'
 import type { DayLog } from './logs.ts'
 
 function log(partial: Partial<DayLog> & Pick<DayLog, 'athleteId' | 'date' | 'rounds'>): DayLog {
@@ -89,5 +98,39 @@ describe('porcentaje y rachas', () => {
     expect(chalkComment(tied)).toMatch(/parejos/)
     expect(chalkComment([log({ athleteId: 'eloy', date: '2026-12-01', rounds: 8 })])).toMatch(/Ninguno arrancó/)
     expect(chalkComment([log({ athleteId: 'eloy', date: '2026-12-01', rounds: 10 })])).toMatch(/Pepe va adelante/)
+  })
+
+  it('cuenta el mes, el récord y el último día hecho, e ignora la lápida', () => {
+    const logs = [
+      log({ athleteId: 'alejandro', date: '2026-12-01', rounds: 12, updatedAt: '2026-12-02T03:59:30.898Z' }),
+      log({ athleteId: 'alejandro', date: '2026-12-03', rounds: 8 }),
+      log({ athleteId: 'alejandro', date: '2026-12-04', rounds: 15 }),
+      log({
+        athleteId: 'alejandro',
+        date: '2026-12-04',
+        rounds: 0,
+        deleted: true,
+        updatedAt: '2026-12-05T10:00:00.000Z',
+      }),
+    ]
+    expect([...countedDates(logs, 'alejandro', '2026-12')]).toEqual(['2026-12-01'])
+    expect(monthHighlights(logs, 'alejandro', '2026-12')).toEqual({
+      record: { date: '2026-12-01', rounds: 12 },
+      last: { date: '2026-12-01', rounds: 12 },
+    })
+    expect(monthHighlights([], 'eloy', '2026-12')).toEqual({ record: null, last: null })
+    expect(monthHighlights([log({ athleteId: 'eloy', date: '2026-12-02', rounds: 8 })], 'eloy', '2026-12')).toEqual({
+      record: { date: '2026-12-02', rounds: 8 },
+      last: null,
+    })
+    const tie = [
+      log({ athleteId: 'eloy', date: '2026-12-02', rounds: 14 }),
+      log({ athleteId: 'eloy', date: '2026-12-09', rounds: 14 }),
+      log({ athleteId: 'eloy', date: '2026-12-11', rounds: 11 }),
+    ]
+    expect(monthHighlights(tie, 'eloy', '2026-12')).toEqual({
+      record: { date: '2026-12-09', rounds: 14 },
+      last: { date: '2026-12-11', rounds: 11 },
+    })
   })
 })

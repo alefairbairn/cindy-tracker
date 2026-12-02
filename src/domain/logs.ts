@@ -5,6 +5,20 @@ export interface DayLog {
   date: string
   rounds: number
   updatedAt: string
+  deleted?: boolean
+}
+
+export interface Goals {
+  eloy: number
+  alejandro: number
+}
+
+export const DEFAULT_GOALS: Goals = { eloy: 25, alejandro: 20 }
+
+export interface BoardDocument {
+  logs: DayLog[]
+  goals: Goals
+  goalsUpdatedAt: string
 }
 
 export type SaveDayError = 'date-out-of-range' | 'rounds-invalid' | 'date-taken'
@@ -34,7 +48,8 @@ export function sanitizeLog(value: unknown): DayLog | null {
     return null
   }
   if (typeof record.date !== 'string' || !isRealDate(record.date)) return null
-  const rounds = parseRoundsValue(record.rounds)
+  const deleted = record.deleted === true
+  const rounds = deleted ? 0 : parseRoundsValue(record.rounds)
   if (rounds === null) return null
   const updatedAt =
     typeof record.updatedAt === 'string' && record.updatedAt.trim().length > 0
@@ -45,7 +60,66 @@ export function sanitizeLog(value: unknown): DayLog | null {
     date: record.date,
     rounds,
     updatedAt,
+    ...(deleted ? { deleted: true } : {}),
   }
+}
+
+export function clearDay(logs: DayLog[], athleteId: AthleteId, date: string, now = new Date().toISOString()): DayLog[] {
+  return mergeLogs(logs, [
+    { athleteId, date, rounds: 0, updatedAt: now, deleted: true },
+  ])
+}
+
+function parseGoals(value: unknown): Goals {
+  const goals = { ...DEFAULT_GOALS }
+  if (!value || typeof value !== 'object') return goals
+  const record = value as Record<string, unknown>
+  for (const id of ['eloy', 'alejandro'] as const) {
+    const raw = record[id]
+    const number = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : NaN
+    if (Number.isInteger(number) && number >= 1 && number <= 99) goals[id] = number
+  }
+  return goals
+}
+
+function emptyDocument(logs: DayLog[] = []): BoardDocument {
+  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '' }
+}
+
+export function parseBoardDocument(value: unknown): BoardDocument {
+  const payload = unwrapBoard(value)
+  if (Array.isArray(payload)) return emptyDocument(parseLogList(payload))
+  if (!payload || typeof payload !== 'object') return emptyDocument()
+  const record = payload as Record<string, unknown>
+  const logs = parseLogList(record.logs ?? payload)
+  const goalsUpdatedAt = typeof record.goalsUpdatedAt === 'string' ? record.goalsUpdatedAt : ''
+  return { logs, goals: parseGoals(record.goals), goalsUpdatedAt }
+}
+
+function unwrapBoard(value: unknown): unknown {
+  if (!Array.isArray(value)) {
+    if (value && typeof value === 'object' && 'logs' in value) {
+      const nested = (value as { logs: unknown }).logs
+      if (nested && typeof nested === 'object' && !Array.isArray(nested) && 'logs' in nested) return nested
+    }
+    return value
+  }
+  if (value.length === 0) return []
+  const first = value[0]
+  if (first && typeof first === 'object' && 'logs' in first && !('athleteId' in first)) {
+    return unwrapBoard((first as { logs: unknown }).logs)
+  }
+  return value
+}
+
+export function mergeGoals(local: BoardDocument, remote: BoardDocument): Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'> {
+  if (local.goalsUpdatedAt > remote.goalsUpdatedAt) {
+    return { goals: local.goals, goalsUpdatedAt: local.goalsUpdatedAt }
+  }
+  if (remote.goalsUpdatedAt > local.goalsUpdatedAt) {
+    return { goals: remote.goals, goalsUpdatedAt: remote.goalsUpdatedAt }
+  }
+  return { goals: remote.goalsUpdatedAt ? remote.goals : local.goals, goalsUpdatedAt: remote.goalsUpdatedAt || local.goalsUpdatedAt }
 }
 
 function extractArray(value: unknown): unknown[] | null {
@@ -91,7 +165,7 @@ export function parseLogList(value: unknown): DayLog[] {
 export function logsEqual(left: DayLog[], right: DayLog[]): boolean {
   const stamp = (logs: DayLog[]) =>
     sortLogs(logs)
-      .map((log) => `${log.athleteId}|${log.date}|${log.rounds}|${log.updatedAt}`)
+      .map((log) => `${log.athleteId}|${log.date}|${log.rounds}|${log.updatedAt}|${log.deleted ? 1 : 0}`)
       .join('\n')
   return stamp(left) === stamp(right)
 }

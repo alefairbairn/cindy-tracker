@@ -36,18 +36,19 @@ describe('diciembre 2026', () => {
     expect(countsAsDone(9)).toBe(false)
   })
 
-  it('arma la fecha local sin pasar por UTC', () => {
-    expect(todayISO(new Date(2026, 11, 1, 0, 5))).toBe('2026-12-01')
-    expect(todayISO(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31')
+  it('arma la fecha en America/Buenos_Aires', () => {
+    expect(todayISO(new Date('2026-12-01T03:05:00.000Z'))).toBe('2026-12-01')
+    expect(todayISO(new Date('2026-12-01T02:30:00.000Z'))).toBe('2026-11-30')
+    expect(todayISO(new Date('2026-12-02T03:59:30.898Z'))).toBe('2026-12-02')
     expect(addDays('2026-12-01', 1)).toBe('2026-12-02')
     expect(addDays('2026-12-01', -1)).toBe('2026-11-30')
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 
   it('usa el día de hoy, en cualquier mes', () => {
-    expect(defaultLogDate(new Date(2026, 10, 30))).toBe('2026-11-30')
-    expect(defaultLogDate(new Date(2026, 11, 14, 21, 0))).toBe('2026-12-14')
-    expect(defaultLogDate(new Date(2027, 0, 2))).toBe('2027-01-02')
+    expect(defaultLogDate(new Date('2026-11-30T15:00:00.000Z'))).toBe('2026-11-30')
+    expect(defaultLogDate(new Date('2026-12-15T00:30:00.000Z'))).toBe('2026-12-14')
+    expect(defaultLogDate(new Date('2027-01-02T15:00:00.000Z'))).toBe('2027-01-02')
   })
 
   it('marca hechos, faltas, hoy y el futuro', () => {
@@ -56,9 +57,16 @@ describe('diciembre 2026', () => {
     expect(byDay.get(1)).toBe('done')
     expect(byDay.get(2)).toBe('today')
     expect(byDay.get(3)).toBe('future')
+    expect(grid.find((cell) => cell?.day === 2)?.today).toBe(true)
+    expect(grid.find((cell) => cell?.day === 1)?.today).toBe(false)
     const missed = monthGrid('2026-12-03', new Set())
-    expect(missed.find((cell) => cell?.day === 1)?.mark).toBe('missed')
-    expect(missed.find((cell) => cell?.day === 2)?.mark).toBe('missed')
+    expect(missed.find((cell) => cell?.day === 1)?.mark).toBe('open')
+    expect(missed.find((cell) => cell?.day === 2)?.mark).toBe('open')
+    const paintedToday = monthGrid('2026-12-02', new Set(['2026-12-02']))
+    const todayCell = paintedToday.find((cell) => cell?.day === 2)
+    expect(todayCell?.mark).toBe('done')
+    expect(todayCell?.today).toBe(true)
+    expect(paintedToday.find((cell) => cell?.day === 3)?.today).toBe(false)
   })
 
   it('escribe el día en corto', () => {
