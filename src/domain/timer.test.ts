@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { formatClock, intervalMs, roundsAfterSession, SESSION_MS, timerSnapshot } from './timer.ts'
+import { saveDay } from './logs.ts'
+import { roundsForEdit } from './stats.ts'
+import type { DayLog } from './logs.ts'
+
+describe('timer de 20 minutos', () => {
+  it('parte los 20 minutos en intervalos iguales', () => {
+    expect(intervalMs(12)).toBe(100_000)
+    expect(formatClock(intervalMs(12))).toBe('1:40')
+    expect(intervalMs(1)).toBe(SESSION_MS)
+    expect(formatClock(90_100)).toBe('1:31')
+  })
+
+  it('calcula la serie desde el timestamp, también si hubo pausa', () => {
+    const start = timerSnapshot({ startedAt: 1_000, now: 1_000, pausedMs: 0, pausedAt: null, count: 12 })
+    expect(start.series).toBe(1)
+    expect(start.remainingMs).toBe(100_000)
+    expect(start.finished).toBe(false)
+
+    const next = timerSnapshot({ startedAt: 0, now: 100_000, pausedMs: 0, pausedAt: null, count: 12 })
+    expect(next.series).toBe(2)
+
+    const paused = timerSnapshot({ startedAt: 0, now: 90_000, pausedMs: 0, pausedAt: 40_000, count: 12 })
+    expect(paused.elapsedMs).toBe(40_000)
+    expect(paused.series).toBe(1)
+
+    const resumed = timerSnapshot({ startedAt: 0, now: 90_000, pausedMs: 50_000, pausedAt: null, count: 12 })
+    expect(resumed.elapsedMs).toBe(40_000)
+  })
+
+  it('al terminar guarda las series elegidas y al cancelar no guarda', () => {
+    const done = timerSnapshot({ startedAt: 0, now: SESSION_MS, pausedMs: 0, pausedAt: null, count: 12 })
+    expect(done.finished).toBe(true)
+    expect(done.series).toBe(12)
+    expect(done.remainingMs).toBe(0)
+    expect(roundsAfterSession('finished', 12)).toBe(12)
+    expect(roundsAfterSession('cancelled', 12)).toBeNull()
+    expect(roundsAfterSession('finished', 8)).toBe(8)
+  })
+})
+
+describe('editar un día pasado', () => {
+  const previous: DayLog = {
+    athleteId: 'eloy',
+    date: '2026-12-01',
+    rounds: 6,
+    updatedAt: '2026-12-01T10:00:00.000Z',
+  }
+
+  it('abre con las rondas de ese día, o con la última, o con 12', () => {
+    expect(roundsForEdit([previous], 'eloy', '2026-12-01')).toBe(6)
+    expect(roundsForEdit([previous], 'eloy', '2026-12-02')).toBe(6)
+    expect(roundsForEdit([], 'alejandro', '2026-12-01')).toBe(12)
+  })
+
+  it('guardar ese día reemplaza las rondas', () => {
+    const saved = saveDay([previous], {
+      athleteId: 'eloy',
+      date: '2026-12-01',
+      rounds: 11,
+      now: '2026-12-02T10:00:00.000Z',
+    })
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) return
+    expect(saved.logs).toEqual([
+      { athleteId: 'eloy', date: '2026-12-01', rounds: 11, updatedAt: '2026-12-02T10:00:00.000Z' },
+    ])
+  })
+})

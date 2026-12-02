@@ -88,9 +88,13 @@ h2 {
   place-items: center;
   aspect-ratio: 1;
   border-radius: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
   font-family: var(--font-num);
   font-size: clamp(1rem, 4.5vw, 1.35rem);
   color: var(--chalk-dim);
+  width: 100%;
 }
 
 .day-pad { visibility: hidden; }
@@ -130,7 +134,9 @@ h2 {
   background: var(--red-deep);
   color: #fff8f4;
   font-family: var(--font-mark);
-  font-size: 1.8rem;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  padding: 0.75rem 0.8rem;
   box-shadow: 0 3px 0 #5c0000;
 }
 
@@ -168,7 +174,24 @@ h2 {
 
 .panel[data-plate="blue"] .step-value { color: var(--blue); }
 
-.confirm { grid-column: 1 / -1; }
+.confirm { grid-column: 1 / -1; font-size: 1.8rem; }
+
+.timer { margin-top: 0.8rem; text-align: center; }
+.series, .countdown {
+  font-family: var(--font-num);
+  line-height: 0.9;
+  color: var(--red);
+}
+.series { font-size: clamp(2.4rem, 12vw, 3.4rem); }
+.countdown { font-size: clamp(3.2rem, 16vw, 4.6rem); margin-top: 0.2rem; }
+.panel[data-plate="blue"] .series,
+.panel[data-plate="blue"] .countdown { color: var(--blue); }
+.timer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
 
 @media (min-width: 800px) {
   .panels {

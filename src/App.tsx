@@ -77,9 +77,9 @@ function Board() {
     return () => window.clearInterval(timer)
   }, [mode, refreshFromStore])
 
-  async function onSave(athleteId: AthleteId, rounds: number) {
+  async function onSave(athleteId: AthleteId, date: string, rounds: number) {
     if (!logs) return
-    const result = saveDay(logs, { athleteId, date: today, rounds })
+    const result = saveDay(logs, { athleteId, date, rounds })
     if (!result.ok) return
     saving.current = true
     try {
@@ -104,7 +104,7 @@ function Board() {
                 athlete={athlete}
                 today={today}
                 logs={logs}
-                onSave={(rounds) => void onSave(athlete.id, rounds)}
+                onSave={(date, rounds) => void onSave(athlete.id, date, rounds)}
               />
             ))}
           </div>

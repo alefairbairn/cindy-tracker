@@ -48,6 +48,10 @@ export function lastLoggedRounds(logs: DayLog[], athleteId: AthleteId): number {
   return latest?.rounds ?? 12
 }
 
+export function roundsForEdit(logs: DayLog[], athleteId: AthleteId, date: string): number {
+  return indexByDay(logs, athleteId).get(date)?.rounds ?? lastLoggedRounds(logs, athleteId)
+}
+
 export function percentToward(count: number, goal: number): number {
   if (goal <= 0) return 0
   return Math.round((count / goal) * 100)
