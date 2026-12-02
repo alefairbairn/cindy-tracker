@@ -1,9 +1,12 @@
 export const CHALLENGE_START = '2026-12-01'
 export const CHALLENGE_END = '2026-12-31'
 
+export const MIN_COUNTED_ROUNDS = 10
+export const DEFAULT_ROUNDS = 12
+
 export const ATHLETES = [
-  { id: 'eloy', name: 'Eloy', goal: 25, plate: 'red' },
-  { id: 'alejandro', name: 'Alejandro', goal: 20, plate: 'blue' },
+  { id: 'eloy', name: 'Pepe', goal: 25, plate: 'red' },
+  { id: 'alejandro', name: 'Chule', goal: 20, plate: 'blue' },
 ] as const
 
 export type Athlete = (typeof ATHLETES)[number]
@@ -25,8 +28,19 @@ export function goalOf(id: AthleteId): number {
   return athleteById(id).goal
 }
 
+export function isRealDate(iso: string): boolean {
+  if (!DAY.test(iso)) return false
+  const [year, month, day] = iso.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+}
+
 export function isDecember2026(iso: string): boolean {
-  return DAY.test(iso) && iso >= CHALLENGE_START && iso <= CHALLENGE_END
+  return isRealDate(iso) && iso >= CHALLENGE_START && iso <= CHALLENGE_END
+}
+
+export function countsAsDone(rounds: number): boolean {
+  return Number.isInteger(rounds) && rounds >= MIN_COUNTED_ROUNDS
 }
 
 export function todayISO(now = new Date()): string {
@@ -44,10 +58,33 @@ export function addDays(iso: string, delta: number): string {
 }
 
 export function defaultLogDate(now = new Date()): string {
-  const today = todayISO(now)
-  if (today < CHALLENGE_START) return CHALLENGE_START
-  if (today > CHALLENGE_END) return CHALLENGE_END
-  return today
+  return todayISO(now)
+}
+
+export type DayMark = 'done' | 'missed' | 'today' | 'future'
+
+export interface CalendarCell {
+  date: string
+  day: number
+  mark: DayMark
+}
+
+export function monthGrid(today: string, counted: ReadonlySet<string>): Array<CalendarCell | null> {
+  const [year, month] = today.split('-').map(Number)
+  const first = new Date(year, month - 1, 1)
+  const days = new Date(year, month, 0).getDate()
+  const lead = (first.getDay() + 6) % 7
+  const cells: Array<CalendarCell | null> = Array.from({ length: lead }, () => null)
+  for (let day = 1; day <= days; day += 1) {
+    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    let mark: DayMark
+    if (date > today) mark = 'future'
+    else if (counted.has(date)) mark = 'done'
+    else if (date < today) mark = 'missed'
+    else mark = 'today'
+    cells.push({ date, day, mark })
+  }
+  return cells
 }
 
 export function formatDay(iso: string): string {

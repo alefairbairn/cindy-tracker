@@ -1,4 +1,4 @@
-import { isDecember2026, type AthleteId } from './challenge.ts'
+import { isRealDate, type AthleteId } from './challenge.ts'
 
 export interface DayLog {
   athleteId: AthleteId
@@ -33,7 +33,7 @@ export function sanitizeLog(value: unknown): DayLog | null {
   if (typeof record.athleteId !== 'string' || !ATHLETE_IDS.has(record.athleteId as AthleteId)) {
     return null
   }
-  if (typeof record.date !== 'string' || !isDecember2026(record.date)) return null
+  if (typeof record.date !== 'string' || !isRealDate(record.date)) return null
   const rounds = parseRoundsValue(record.rounds)
   if (rounds === null) return null
   const updatedAt =
@@ -114,7 +114,7 @@ export function saveDay(
     now?: string
   },
 ): { ok: true; logs: DayLog[] } | { ok: false; error: SaveDayError } {
-  if (!isDecember2026(input.date)) return { ok: false, error: 'date-out-of-range' }
+  if (!isRealDate(input.date)) return { ok: false, error: 'date-out-of-range' }
   if (!Number.isInteger(input.rounds) || input.rounds < 1 || input.rounds > 99) {
     return { ok: false, error: 'rounds-invalid' }
   }

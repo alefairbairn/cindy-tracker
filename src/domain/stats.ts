@@ -1,9 +1,8 @@
 import {
-  CHALLENGE_END,
-  CHALLENGE_START,
   addDays,
+  countsAsDone,
   goalOf,
-  isDecember2026,
+  isRealDate,
   type AthleteId,
 } from './challenge.ts'
 import type { DayLog } from './logs.ts'
@@ -19,17 +18,34 @@ export interface AthleteStats {
   history: DayLog[]
 }
 
-export function indexByDay(logs: DayLog[], athleteId: AthleteId): Map<string, DayLog> {
+export function indexByDay(logs: DayLog[], athleteId: AthleteId, month?: string): Map<string, DayLog> {
   const map = new Map<string, DayLog>()
   for (const log of logs) {
     if (log.athleteId !== athleteId) continue
-    if (!isDecember2026(log.date) || !Number.isInteger(log.rounds) || log.rounds < 1) continue
+    if (!isRealDate(log.date) || !Number.isInteger(log.rounds) || log.rounds < 1) continue
+    if (month && !log.date.startsWith(`${month}-`)) continue
     const previous = map.get(log.date)
     if (!previous || log.updatedAt >= previous.updatedAt) {
       map.set(log.date, log)
     }
   }
   return map
+}
+
+export function countedDates(logs: DayLog[], athleteId: AthleteId, month: string): Set<string> {
+  const dates = new Set<string>()
+  for (const log of indexByDay(logs, athleteId, month).values()) {
+    if (countsAsDone(log.rounds)) dates.add(log.date)
+  }
+  return dates
+}
+
+export function lastLoggedRounds(logs: DayLog[], athleteId: AthleteId): number {
+  const latest = [...indexByDay(logs, athleteId).values()].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1
+    return a.updatedAt < b.updatedAt ? 1 : -1
+  })[0]
+  return latest?.rounds ?? 12
 }
 
 export function percentToward(count: number, goal: number): number {
@@ -42,15 +58,27 @@ export function percentToward(count: number, goal: number): number {
  * Un hueco la corta. No mira meses vecinos.
  */
 export function longestStreak(dates: ReadonlySet<string>): number {
+  const byMonth = new Map<string, Set<number>>()
+  for (const iso of dates) {
+    if (!isRealDate(iso)) continue
+    const month = iso.slice(0, 7)
+    const day = Number(iso.slice(8))
+    const days = byMonth.get(month) ?? new Set<number>()
+    days.add(day)
+    byMonth.set(month, days)
+  }
   let best = 0
-  let current = 0
-  for (let day = 1; day <= 31; day += 1) {
-    const iso = `2026-12-${String(day).padStart(2, '0')}`
-    if (dates.has(iso)) {
-      current += 1
-      if (current > best) best = current
-    } else {
-      current = 0
+  for (const [month, days] of byMonth) {
+    const [year, monthNumber] = month.split('-').map(Number)
+    const length = new Date(year, monthNumber, 0).getDate()
+    let current = 0
+    for (let day = 1; day <= length; day += 1) {
+      if (days.has(day)) {
+        current += 1
+        if (current > best) best = current
+      } else {
+        current = 0
+      }
     }
   }
   return best
@@ -68,22 +96,23 @@ export function longestStreak(dates: ReadonlySet<string>): number {
  * - Después del 31/12/2026: solo sigue si el 31 está anotado; si no, 0.
  */
 export function currentStreak(dates: ReadonlySet<string>, today: string): number {
-  if (today < CHALLENGE_START) return 0
+  if (!isRealDate(today)) return 0
+  const month = today.slice(0, 7)
+  const start = `${month}-01`
+  const [year, monthNumber] = month.split('-').map(Number)
+  const end = `${month}-${String(new Date(year, monthNumber, 0).getDate()).padStart(2, '0')}`
 
-  let cursor: string
-  if (today > CHALLENGE_END) {
-    cursor = CHALLENGE_END
+  let cursor = today
+  if (today > end) {
+    cursor = end
     if (!dates.has(cursor)) return 0
-  } else {
-    cursor = today
-    if (!dates.has(cursor)) {
-      cursor = addDays(today, -1)
-      if (cursor < CHALLENGE_START || !dates.has(cursor)) return 0
-    }
+  } else if (!dates.has(cursor)) {
+    cursor = addDays(today, -1)
+    if (cursor < start || !dates.has(cursor)) return 0
   }
 
   let count = 0
-  while (cursor >= CHALLENGE_START && dates.has(cursor)) {
+  while (cursor >= start && dates.has(cursor)) {
     count += 1
     cursor = addDays(cursor, -1)
   }
@@ -91,9 +120,12 @@ export function currentStreak(dates: ReadonlySet<string>, today: string): number
 }
 
 export function athleteStats(logs: DayLog[], athleteId: AthleteId, today: string): AthleteStats {
-  const map = indexByDay(logs, athleteId)
-  const dates = new Set(map.keys())
-  const history = [...map.values()].sort((a, b) => b.date.localeCompare(a.date))
+  const month = today.slice(0, 7)
+  const map = indexByDay(logs, athleteId, month)
+  const dates = countedDates(logs, athleteId, month)
+  const history = [...map.values()]
+    .filter((log) => countsAsDone(log.rounds))
+    .sort((a, b) => b.date.localeCompare(a.date))
   let totalRounds = 0
   let bestRounds = 0
   for (const log of history) {
@@ -115,8 +147,8 @@ export function athleteStats(logs: DayLog[], athleteId: AthleteId, today: string
 }
 
 export function chalkComment(logs: DayLog[]): string {
-  const eloy = indexByDay(logs, 'eloy').size
-  const alejandro = indexByDay(logs, 'alejandro').size
+  const eloy = [...indexByDay(logs, 'eloy').values()].filter((log) => countsAsDone(log.rounds)).length
+  const alejandro = [...indexByDay(logs, 'alejandro').values()].filter((log) => countsAsDone(log.rounds)).length
   const eloyGoal = goalOf('eloy')
   const alejandroGoal = goalOf('alejandro')
 
@@ -126,14 +158,12 @@ export function chalkComment(logs: DayLog[]): string {
   if (eloy >= eloyGoal && alejandro >= alejandroGoal) {
     return 'Las dos metas, adentro. Cierren el mes y dejen de mirar la pizarra.'
   }
-  if (eloy >= eloyGoal) return 'Eloy ya llegó a las 25. Alejandro, te están mirando.'
-  if (alejandro >= alejandroGoal) return 'Alejandro cerró las 20. Eloy, todavía te falta pizarra.'
+  if (eloy >= eloyGoal) return 'Pepe ya llegó a las 25. Chule, te están mirando.'
+  if (alejandro >= alejandroGoal) return 'Chule cerró las 20. Pepe, todavía te falta pizarra.'
 
   const eloyPercent = percentToward(eloy, eloyGoal)
   const alejandroPercent = percentToward(alejandro, alejandroGoal)
   if (eloyPercent === alejandroPercent) return 'Van parejos en porcentaje. Qué incómodo.'
-  if (eloyPercent > alejandroPercent) {
-    return 'Eloy va adelante en porcentaje. Alejandro, a las dominadas.'
-  }
-  return 'Alejandro va adelante en porcentaje. Eloy, no te duermas.'
+  if (eloyPercent > alejandroPercent) return 'Pepe va adelante en porcentaje.'
+  return 'Chule va adelante en porcentaje.'
 }

@@ -2,32 +2,38 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   ATHLETES,
+  countsAsDone,
   defaultLogDate,
   formatDay,
-  isDecember2026,
+  isRealDate,
+  monthGrid,
   roundLabel,
   todayISO,
 } from './challenge.ts'
 
 describe('diciembre 2026', () => {
-  it('guarda las metas de Eloy y Alejandro', () => {
+  it('muestra a Pepe y Chule sin cambiar los ids', () => {
     expect(ATHLETES.find((athlete) => athlete.id === 'eloy')).toMatchObject({
+      name: 'Pepe',
       goal: 25,
       plate: 'red',
     })
     expect(ATHLETES.find((athlete) => athlete.id === 'alejandro')).toMatchObject({
+      name: 'Chule',
       goal: 20,
       plate: 'blue',
     })
   })
 
-  it('acepta solo los 31 días del mes', () => {
-    expect(isDecember2026('2026-12-01')).toBe(true)
-    expect(isDecember2026('2026-12-31')).toBe(true)
-    expect(isDecember2026('2026-11-30')).toBe(false)
-    expect(isDecember2026('2027-01-01')).toBe(false)
-    expect(isDecember2026('2026-12-32')).toBe(false)
-    expect(isDecember2026('2026-12-1')).toBe(false)
+  it('acepta cualquier fecha real y cuenta desde 10 rondas', () => {
+    expect(isRealDate('2026-12-01')).toBe(true)
+    expect(isRealDate('2026-11-30')).toBe(true)
+    expect(isRealDate('2027-01-01')).toBe(true)
+    expect(isRealDate('2026-02-31')).toBe(false)
+    expect(isRealDate('2026-12-32')).toBe(false)
+    expect(isRealDate('2026-12-1')).toBe(false)
+    expect(countsAsDone(10)).toBe(true)
+    expect(countsAsDone(9)).toBe(false)
   })
 
   it('arma la fecha local sin pasar por UTC', () => {
@@ -38,10 +44,21 @@ describe('diciembre 2026', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
   })
 
-  it('clampa el día sugerido al mes del desafío', () => {
-    expect(defaultLogDate(new Date(2026, 10, 30))).toBe('2026-12-01')
+  it('usa el día de hoy, en cualquier mes', () => {
+    expect(defaultLogDate(new Date(2026, 10, 30))).toBe('2026-11-30')
     expect(defaultLogDate(new Date(2026, 11, 14, 21, 0))).toBe('2026-12-14')
-    expect(defaultLogDate(new Date(2027, 0, 2))).toBe('2026-12-31')
+    expect(defaultLogDate(new Date(2027, 0, 2))).toBe('2027-01-02')
+  })
+
+  it('marca hechos, faltas, hoy y el futuro', () => {
+    const grid = monthGrid('2026-12-02', new Set(['2026-12-01']))
+    const byDay = new Map(grid.flatMap((cell) => (cell ? [[cell.day, cell.mark] as const] : [])))
+    expect(byDay.get(1)).toBe('done')
+    expect(byDay.get(2)).toBe('today')
+    expect(byDay.get(3)).toBe('future')
+    const missed = monthGrid('2026-12-03', new Set())
+    expect(missed.find((cell) => cell?.day === 1)?.mark).toBe('missed')
+    expect(missed.find((cell) => cell?.day === 2)?.mark).toBe('missed')
   })
 
   it('escribe el día en corto', () => {

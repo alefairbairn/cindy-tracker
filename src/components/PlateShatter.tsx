@@ -101,7 +101,6 @@ function ShatterLayer({ tone }: { tone: PlateTone }) {
             }
           />
         ))}
-        <p className="crack-word">¡PAF!</p>
       </div>
     </div>
   )

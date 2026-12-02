@@ -41,6 +41,7 @@ describe('registros', () => {
         eloy,
         { ...eloy, rounds: 20, updatedAt: '2026-12-02T15:00:00.000Z' },
         { athleteId: 'otro', date: '2026-12-02', rounds: 10, updatedAt: eloy.updatedAt },
+        { athleteId: 'eloy', date: '2026-02-31', rounds: 10, updatedAt: eloy.updatedAt },
         { athleteId: 'eloy', date: '2026-11-30', rounds: 10, updatedAt: eloy.updatedAt },
         { athleteId: 'eloy', date: '2026-12-03', rounds: 0, updatedAt: eloy.updatedAt },
         { athleteId: 'alejandro', date: '2026-12-04', rounds: '14', updatedAt: '' },
@@ -53,6 +54,7 @@ describe('registros', () => {
         rounds: 14,
         updatedAt: '1970-01-01T00:00:00.000Z',
       },
+      { athleteId: 'eloy', date: '2026-11-30', rounds: 10, updatedAt: eloy.updatedAt },
       { ...eloy, rounds: 20, updatedAt: '2026-12-02T15:00:00.000Z' },
     ])
     expect(parseLogList({ nope: true })).toEqual([])
@@ -102,7 +104,8 @@ describe('registros', () => {
       originalDate: '2026-12-01',
     })
     expect(blocked).toEqual({ ok: false, error: 'date-taken' })
-    expect(saveDay([], { athleteId: 'eloy', date: '2026-11-30', rounds: 5 })).toEqual({
+    expect(saveDay([], { athleteId: 'eloy', date: '2026-11-30', rounds: 5 }).ok).toBe(true)
+    expect(saveDay([], { athleteId: 'eloy', date: '2026-02-31', rounds: 5 })).toEqual({
       ok: false,
       error: 'date-out-of-range',
     })

@@ -1,114 +1,74 @@
 import { useState } from 'react'
-import { formatDay, roundLabel, type Athlete } from '../domain/challenge.ts'
-import type { AthleteStats } from '../domain/stats.ts'
-import { PlateMark } from './PlateMark.tsx'
+import { monthGrid, type Athlete } from '../domain/challenge.ts'
+import { countedDates, lastLoggedRounds } from '../domain/stats.ts'
+import type { DayLog } from '../domain/logs.ts'
 
 interface AthleteColumnProps {
   athlete: Athlete
-  stats: AthleteStats
-  onAdd: () => void
-  onEdit: (date: string) => void
-  onDelete: (date: string) => void
+  today: string
+  logs: DayLog[]
+  onSave: (rounds: number) => void
 }
 
-export function AthleteColumn({ athlete, stats, onAdd, onEdit, onDelete }: AthleteColumnProps) {
-  const [armed, setArmed] = useState<string | null>(null)
-  const done = stats.count >= stats.goal
-  const width = `${Math.min(100, stats.percent)}%`
+export function AthleteColumn({ athlete, today, logs, onSave }: AthleteColumnProps) {
+  const month = today.slice(0, 7)
+  const cells = monthGrid(today, countedDates(logs, athlete.id, month))
+  const [open, setOpen] = useState(false)
+  const [rounds, setRounds] = useState(12)
+
+  function openLogger() {
+    setRounds(lastLoggedRounds(logs, athlete.id))
+    setOpen(true)
+  }
 
   return (
-    <section className={done ? 'panel is-done' : 'panel'} aria-labelledby={`${athlete.id}-name`}>
-      <header className="panel-head">
-        <h2 id={`${athlete.id}-name`}>
-          <PlateMark tone={athlete.plate} size={26} />
-          <span>{athlete.name}</span>
-        </h2>
-        <p>
-          meta {stats.goal}
-          {done ? <span className="stamp">LISTO</span> : null}
-        </p>
-      </header>
-
-      <div className="score">
-        <div>
-          <p className="count">{stats.count}</p>
-          <p className="count-label">Cindys</p>
-        </div>
-        <div className="score-side">
-          <p className="pct">{stats.percent}%</p>
-          <p className="fraction">
-            {stats.count}/{stats.goal}
-          </p>
-        </div>
+    <section className="panel" data-plate={athlete.plate} aria-labelledby={`${athlete.id}-name`}>
+      <h2 id={`${athlete.id}-name`}>{athlete.name}</h2>
+      <div className="cal" role="grid" aria-label={athlete.name}>
+        {cells.map((cell, index) =>
+          cell ? (
+            <span key={cell.date} className={`day day-${cell.mark}`} role="gridcell">
+              {cell.day}
+            </span>
+          ) : (
+            <span key={`pad-${index}`} className="day day-pad" />
+          ),
+        )}
       </div>
-
-      <div
-        className="bar"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={stats.goal}
-        aria-valuenow={Math.min(stats.count, stats.goal)}
-        aria-label={`Avance de ${athlete.name}`}
-      >
-        <span style={{ width }} />
-      </div>
-
-      <div className="streaks">
-        <div>
-          <strong>{stats.currentStreak}</strong>
-          <span>racha</span>
+      {open ? (
+        <div className="stepper">
+          <button
+            type="button"
+            className="step"
+            aria-label="Menos"
+            onClick={() => setRounds((value) => Math.max(1, value - 1))}
+          >
+            −
+          </button>
+          <p className="step-value">{rounds}</p>
+          <button
+            type="button"
+            className="step"
+            aria-label="Más"
+            onClick={() => setRounds((value) => Math.min(99, value + 1))}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="primary confirm"
+            onClick={() => {
+              onSave(rounds)
+              setOpen(false)
+            }}
+          >
+            OK
+          </button>
         </div>
-        <div>
-          <strong>{stats.longestStreak}</strong>
-          <span>mejor racha</span>
-        </div>
-        <div>
-          <strong>{stats.totalRounds}</strong>
-          <span>rondas</span>
-        </div>
-        <div>
-          <strong>{stats.bestRounds}</strong>
-          <span>mejor día</span>
-        </div>
-      </div>
-
-      <button type="button" className="primary" onClick={onAdd}>
-        Anotá rondas
-      </button>
-
-      {stats.history.length === 0 ? (
-        <p className="empty">Todavía nada. Cuando la hagas, anotala.</p>
       ) : (
-        <ul className="history">
-          {stats.history.map((log) => (
-            <li key={log.date}>
-              <div className="history-top">
-                <span>{formatDay(log.date)}</span>
-                <strong>{roundLabel(log.rounds)}</strong>
-              </div>
-              {armed === log.date ? (
-                <div className="history-actions">
-                  <span className="fine">¿Seguro que la borrás?</span>
-                  <button type="button" className="ghost danger" onClick={() => onDelete(log.date)}>
-                    Sí, borrala
-                  </button>
-                  <button type="button" className="ghost" onClick={() => setArmed(null)}>
-                    No, dejala
-                  </button>
-                </div>
-              ) : (
-                <div className="history-actions">
-                  <button type="button" className="ghost" onClick={() => onEdit(log.date)}>
-                    Editá
-                  </button>
-                  <button type="button" className="ghost" onClick={() => setArmed(log.date)}>
-                    Borrá
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <button type="button" className="primary log-btn" onClick={openLogger}>
+          {athlete.name}
+        </button>
       )}
     </section>
   )

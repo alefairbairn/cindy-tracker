@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { athleteStats, chalkComment, currentStreak, longestStreak, percentToward } from './stats.ts'
+import { athleteStats, chalkComment, currentStreak, lastLoggedRounds, longestStreak, percentToward } from './stats.ts'
 import type { DayLog } from './logs.ts'
 
 function log(partial: Partial<DayLog> & Pick<DayLog, 'athleteId' | 'date' | 'rounds'>): DayLog {
@@ -44,7 +44,8 @@ describe('porcentaje y rachas', () => {
     expect(currentStreak(new Set(['2026-11-30']), '2026-12-01')).toBe(0)
     expect(currentStreak(new Set(['2026-11-30', '2026-12-01']), '2026-12-01')).toBe(1)
     expect(currentStreak(datesOf([1]), '2026-11-30')).toBe(0)
-    expect(currentStreak(datesOf([30, 31]), '2027-01-02')).toBe(2)
+    expect(currentStreak(datesOf([30, 31]), '2027-01-02')).toBe(0)
+    expect(currentStreak(new Set(['2027-01-01', '2027-01-02']), '2027-01-02')).toBe(2)
     expect(currentStreak(datesOf([30]), '2027-01-02')).toBe(0)
     expect(currentStreak(datesOf(Array.from({ length: 31 }, (_, index) => index + 1)), '2026-12-31')).toBe(31)
   })
@@ -56,9 +57,12 @@ describe('porcentaje y rachas', () => {
       log({ athleteId: 'eloy', date: '2026-12-03', rounds: 10 }),
       log({ athleteId: 'alejandro', date: '2026-12-01', rounds: 21 }),
       log({ athleteId: 'eloy', date: '2026-11-30', rounds: 30 }),
+      log({ athleteId: 'eloy', date: '2026-12-02', rounds: 9 }),
     ]
     const stats = athleteStats(logs, 'eloy', '2026-12-03')
     expect(stats.count).toBe(2)
+    expect(lastLoggedRounds(logs, 'eloy')).toBe(10)
+    expect(lastLoggedRounds([], 'alejandro')).toBe(12)
     expect(stats.goal).toBe(25)
     expect(stats.percent).toBe(8)
     expect(stats.totalRounds).toBe(28)
@@ -83,6 +87,7 @@ describe('porcentaje y rachas', () => {
       log({ athleteId: 'alejandro', date: '2026-12-04', rounds: 10 }),
     ]
     expect(chalkComment(tied)).toMatch(/parejos/)
-    expect(chalkComment([log({ athleteId: 'eloy', date: '2026-12-01', rounds: 8 })])).toMatch(/Eloy va adelante/)
+    expect(chalkComment([log({ athleteId: 'eloy', date: '2026-12-01', rounds: 8 })])).toMatch(/Ninguno arrancó/)
+    expect(chalkComment([log({ athleteId: 'eloy', date: '2026-12-01', rounds: 10 })])).toMatch(/Pepe va adelante/)
   })
 })
