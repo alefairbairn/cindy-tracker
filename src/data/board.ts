@@ -1,8 +1,12 @@
-import { logsEqual, mergeLogs, parseLogList, type DayLog } from '../domain/logs.ts'
+import { logsEqual, parseLogList, type DayLog } from '../domain/logs.ts'
+import { mergeSyncedBoard } from '../domain/sync.ts'
 
 export interface BoardIO {
   readLocal: () => DayLog[]
   writeLocal: (logs: DayLog[]) => void
+  /** Última pizarra que este teléfono dejó sincronizada. Vacío si nunca sincronizó. */
+  readBase?: () => DayLog[]
+  writeBase?: (logs: DayLog[]) => void
   readRemote?: () => Promise<unknown>
   writeRemote?: (logs: DayLog[]) => Promise<void>
 }
@@ -16,6 +20,7 @@ export interface BoardSnapshot {
 export interface SaveResult {
   ok: boolean
   warning: string | null
+  logs: DayLog[]
 }
 
 const OFFLINE =
@@ -27,6 +32,27 @@ const SAVE_LOCAL_ONLY_REMOTE =
 const SAVE_NONE = 'No pude guardar ni acá ni en el almacén compartido.'
 const SAVE_LOCAL = 'Este teléfono no dejó guardar. Capaz el navegador bloquea el almacenamiento.'
 
+function synced(io: BoardIO, local: DayLog[], remoteBody: unknown): DayLog[] {
+  const remote = parseLogList(remoteBody)
+  const base = io.readBase?.() ?? []
+  return mergeSyncedBoard(base, local, remote)
+}
+
+function remember(io: BoardIO, logs: DayLog[]): boolean {
+  let localOk = true
+  try {
+    io.writeLocal(logs)
+  } catch {
+    localOk = false
+  }
+  try {
+    io.writeBase?.(logs)
+  } catch {
+    // La base es solo para el próximo merge. La pizarra igual quedó en local o remoto.
+  }
+  return localOk
+}
+
 export async function loadBoard(io: BoardIO): Promise<BoardSnapshot> {
   const local = io.readLocal()
   if (!io.readRemote || !io.writeRemote) {
@@ -34,16 +60,13 @@ export async function loadBoard(io: BoardIO): Promise<BoardSnapshot> {
   }
 
   try {
-    const remote = parseLogList(await io.readRemote())
-    const merged = mergeLogs(local, remote)
+    const remoteBody = await io.readRemote()
+    const remote = parseLogList(remoteBody)
+    const merged = synced(io, local, remoteBody)
     if (!logsEqual(merged, remote)) {
       await io.writeRemote(merged)
     }
-    try {
-      io.writeLocal(merged)
-    } catch {
-      // La copia local es una caché. Si falla, igual mostramos lo mezclado.
-    }
+    remember(io, merged)
     return { logs: merged, mode: 'shared', warning: null }
   } catch {
     return { logs: local, mode: 'shared', warning: OFFLINE }
@@ -58,17 +81,28 @@ export async function saveBoard(io: BoardIO, logs: DayLog[]): Promise<SaveResult
     localOk = false
   }
 
-  if (!io.writeRemote) {
-    return localOk ? { ok: true, warning: null } : { ok: false, warning: SAVE_LOCAL }
+  if (!io.readRemote || !io.writeRemote) {
+    return localOk
+      ? { ok: true, warning: null, logs }
+      : { ok: false, warning: SAVE_LOCAL, logs }
   }
 
   try {
-    await io.writeRemote(logs)
+    const remoteBody = await io.readRemote()
+    const remote = parseLogList(remoteBody)
+    const merged = synced(io, logs, remoteBody)
+    if (!logsEqual(merged, remote)) {
+      await io.writeRemote(merged)
+    }
+    const remembered = remember(io, merged)
     return {
       ok: true,
-      warning: localOk ? null : SAVE_LOCAL_ONLY_REMOTE,
+      warning: remembered ? null : SAVE_LOCAL_ONLY_REMOTE,
+      logs: merged,
     }
   } catch {
-    return localOk ? { ok: true, warning: SAVE_REMOTE } : { ok: false, warning: SAVE_NONE }
+    return localOk
+      ? { ok: true, warning: SAVE_REMOTE, logs }
+      : { ok: false, warning: SAVE_NONE, logs }
   }
 }

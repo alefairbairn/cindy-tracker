@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { ATHLETES, defaultLogDate, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
 import { parseLogList, parseRoundsInput, saveDay, serializeBoard, type DayLog, type SaveDayError } from './domain/logs.ts'
@@ -55,6 +55,16 @@ function Board() {
   const [draft, setDraft] = useState<LogDraft | null>(null)
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
+  const saving = useRef(false)
+
+  const refreshFromStore = useCallback(async () => {
+    if (saving.current) return
+    const snapshot = await loadBoard(io)
+    if (saving.current) return
+    setLogs(snapshot.logs)
+    setMode(snapshot.mode)
+    setWarning(snapshot.warning ?? configWarning)
+  }, [io, configWarning])
 
   useEffect(() => {
     let active = true
@@ -81,15 +91,28 @@ function Board() {
         // Otra pestaña escribió algo que no es la pizarra.
       }
     }
-    window.addEventListener('focus', syncToday)
-    document.addEventListener('visibilitychange', syncToday)
+    function onFocus() {
+      syncToday()
+      if (document.visibilityState === 'visible') void refreshFromStore()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
     window.addEventListener('storage', onStorage)
     return () => {
-      window.removeEventListener('focus', syncToday)
-      document.removeEventListener('visibilitychange', syncToday)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
       window.removeEventListener('storage', onStorage)
     }
-  }, [])
+  }, [io, configWarning, refreshFromStore])
+
+  useEffect(() => {
+    if (mode !== 'shared') return
+    const timer = window.setInterval(() => {
+      if (document.hidden) return
+      void refreshFromStore()
+    }, 20000)
+    return () => window.clearInterval(timer)
+  }, [mode, refreshFromStore])
 
   useEffect(() => {
     if (!status) return
@@ -98,19 +121,24 @@ function Board() {
   }, [status])
 
   async function persist(next: DayLog[], celebrate: AthleteId | null): Promise<string | null> {
-    const saved = await saveBoard(io, next)
-    if (!saved.ok) {
-      setWarning(saved.warning)
-      return saved.warning
+    saving.current = true
+    try {
+      const saved = await saveBoard(io, next)
+      if (!saved.ok) {
+        setWarning(saved.warning)
+        return saved.warning
+      }
+      setLogs(saved.logs)
+      setWarning(saved.warning ?? configWarning)
+      if (celebrate) {
+        setDraft(null)
+        setFx((current) => ({ id: current.id + 1, tone: plateOf(celebrate) }))
+        setStatus(saved.warning ? 'Anotado en este teléfono.' : 'Quedó en la pizarra.')
+      }
+      return null
+    } finally {
+      saving.current = false
     }
-    setLogs(next)
-    setWarning(saved.warning ?? configWarning)
-    if (celebrate) {
-      setDraft(null)
-      setFx((current) => ({ id: current.id + 1, tone: plateOf(celebrate) }))
-      setStatus(saved.warning ? 'Anotado en este teléfono.' : 'Quedó en la pizarra.')
-    }
-    return null
   }
 
   async function onSave(current: LogDraft): Promise<string | null> {

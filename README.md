@@ -55,39 +55,55 @@ Dos teléfonos no comparten esa memoria. Lo que anota Eloy en el suyo no le apar
 
 En la app, **Exportá** baja o comparte un JSON. El otro lo **Importa**. Importar mezcla: si los dos escribieron el mismo día, gana el `updatedAt` más nuevo. Importar no borra días que el archivo no trae.
 
-### Almacén compartido (opcional, no incluido)
+### Sincronizar los dos teléfonos (Supabase)
 
-Si más adelante tienen un endpoint propio que guarde JSON, lo apuntan sin cambiar la UI:
+La app no crea la cuenta. Alejandro la crea en [supabase.com](https://supabase.com) (plan gratis) y pega dos valores en los secretos del repo. Mientras no estén, cada teléfono sigue en `localStorage`.
 
-```bash
-VITE_SHARED_STORE_URL=https://su-endpoint.example/cindy
+En el SQL editor de Supabase:
+
+```sql
+create table public.cindy_board (
+  id text primary key,
+  logs jsonb not null default '[]'::jsonb
+);
+
+grant select, insert, update on public.cindy_board to anon;
+
+alter table public.cindy_board enable row level security;
+
+create policy "anon lee la pizarra"
+  on public.cindy_board for select to anon using (true);
+
+create policy "anon crea la pizarra"
+  on public.cindy_board for insert to anon with check (true);
+
+create policy "anon actualiza la pizarra"
+  on public.cindy_board for update to anon using (true) with check (true);
 ```
 
-Contrato:
+Después, en el proyecto: Settings → API. Copiá la **Project URL** y la clave **anon public**. No copies `service_role`.
+
+En GitHub: Settings → Secrets and variables → Actions, dos secretos:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+Esas variables `VITE_` quedan dentro del JavaScript público. La clave anon está hecha para eso. Con las políticas de arriba, solo alcanza esta tabla: se puede leer y editar la pizarra, no el resto del proyecto. No es una contraseña. El sitio es público y no tiene código de acceso, así que cualquiera que lea el JS puede modificar la pizarra.
+
+Para probar en la computadora, las mismas dos variables van en `.env` (no se sube a git). Hay que reiniciar `npm run dev`.
+
+Al guardar, cada teléfono lee la pizarra remota, la mezcla con la suya y vuelve a escribir. Un día que solo cambió uno se respeta, incluso si lo borró. Si los dos editaron el mismo día, queda el `updatedAt` más nuevo. Con la pestaña abierta, se vuelve a leer cada 20 segundos. Si Supabase no responde, se usa la copia de este teléfono y lo dice en pantalla.
+
+### Endpoint propio (alternativa)
+
+`VITE_SHARED_STORE_URL` sigue disponible si ya tienen un servidor:
 
 - `GET` devuelve `{ "logs": [ ... ] }` o un array directo.
-- `PUT` recibe `{ "logs": [ ... ] }` con `Content-Type: application/json` y lo guarda.
+- `PUT` recibe `{ "logs": [ ... ] }` con `Content-Type: application/json`.
 - CORS tiene que permitir el origen del teléfono.
-- Cada log lleva `athleteId` (`eloy` o `alejandro`), `date` (`YYYY-MM-DD` de diciembre 2026), `rounds` (entero de 1 a 99) y `updatedAt` (fecha ISO).
+- Cada log lleva `athleteId` (`eloy` o `alejandro`), `date` (`YYYY-MM-DD` de diciembre 2026), `rounds` (entero de 1 a 99) y `updatedAt` (ISO).
 
-Ejemplo:
-
-```json
-{
-  "logs": [
-    {
-      "athleteId": "eloy",
-      "date": "2026-12-01",
-      "rounds": 15,
-      "updatedAt": "2026-12-01T22:00:00.000Z"
-    }
-  ]
-}
-```
-
-Esta app no trae ese servidor, no usa un servicio pago y no se deploya a ningún lado. Si la URL no responde, la pizarra sigue con la copia local y lo dice en pantalla. Al volver a conectar, se mezclan la copia local y la remota (gana el `updatedAt` de cada día) y se intenta guardar el resultado.
-
-Si la URL lleva un token, queda dentro del JavaScript del build.
+Si la URL lleva un token, también queda dentro del JavaScript.
 
 ## Scripts
 

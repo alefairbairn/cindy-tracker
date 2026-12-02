@@ -59,7 +59,7 @@ describe('capa de datos', () => {
     const snapshot = await loadBoard(env.io)
     expect(snapshot).toEqual({ logs: [eloy], mode: 'local', warning: null })
     const saved = await saveBoard(env.io, [eloy, alejandroNewer])
-    expect(saved).toEqual({ ok: true, warning: null })
+    expect(saved).toEqual({ ok: true, warning: null, logs: [eloy, alejandroNewer] })
     expect(env.local()).toEqual([eloy, alejandroNewer])
   })
 
@@ -102,5 +102,36 @@ describe('capa de datos', () => {
     const saved = await saveBoard(env.io, [eloy])
     expect(saved.ok).toBe(false)
     expect(saved.warning).toMatch(/ni acá ni en el almacén/)
+  })
+
+  it('no pisa el día que el otro teléfono cargó mientras tanto', async () => {
+    const env = setup({ local: [], remote: [] })
+    let base: DayLog[] = []
+    env.io.readBase = () => base
+    env.io.writeBase = (logs) => {
+      base = logs
+    }
+    const first = await saveBoard(env.io, [eloy])
+    expect(first.logs).toEqual([eloy])
+    let remoteNow = [eloy, alejandroNewer]
+    env.io.readRemote = async () => ({ logs: remoteNow })
+    env.io.writeRemote = async (logs) => {
+      remoteNow = logs
+    }
+    const second = await saveBoard(env.io, [eloy])
+    expect(second.logs).toEqual([alejandroNewer, eloy])
+    expect(remoteNow.map((log) => log.athleteId).sort()).toEqual(['alejandro', 'eloy'])
+  })
+
+  it('borra en los dos lados si el otro no editó ese día', async () => {
+    const env = setup({ local: [eloy, alejandroNewer], remote: [eloy, alejandroNewer] })
+    let base = [eloy, alejandroNewer]
+    env.io.readBase = () => base
+    env.io.writeBase = (logs) => {
+      base = logs
+    }
+    const saved = await saveBoard(env.io, [alejandroNewer])
+    expect(saved.logs).toEqual([alejandroNewer])
+    expect(env.remote()).toEqual([alejandroNewer])
   })
 })
