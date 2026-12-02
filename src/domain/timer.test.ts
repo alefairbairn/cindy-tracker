@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, intervalMs, roundsAfterSession, SESSION_MS, timerSnapshot } from './timer.ts'
+import {
+  formatClock,
+  intervalMs,
+  READY_MS,
+  readyCount,
+  roundsAfterSession,
+  SESSION_MS,
+  timerSnapshot,
+  workoutStart,
+} from './timer.ts'
 import { saveDay } from './logs.ts'
 import { roundsForEdit } from './stats.ts'
 import type { DayLog } from './logs.ts'
@@ -27,6 +36,22 @@ describe('timer de 20 minutos', () => {
 
     const resumed = timerSnapshot({ startedAt: 0, now: 90_000, pausedMs: 50_000, pausedAt: null, count: 12 })
     expect(resumed.elapsedMs).toBe(40_000)
+  })
+
+  it('cuenta 5 segundos antes de arrancar los 20 minutos', () => {
+    const start = 10_000
+    expect(readyCount(start, start)).toBe(5)
+    expect(readyCount(start, start + 999)).toBe(5)
+    expect(readyCount(start, start + 1000)).toBe(4)
+    expect(readyCount(start, start + 4000)).toBe(1)
+    expect(readyCount(start, start + 4999)).toBe(1)
+    expect(readyCount(start, start + READY_MS)).toBeNull()
+    const began = workoutStart(start)
+    expect(began - start).toBe(READY_MS)
+    const opened = timerSnapshot({ startedAt: began, now: began, pausedMs: 0, pausedAt: null, count: 12 })
+    expect(opened.series).toBe(1)
+    expect(opened.finished).toBe(false)
+    expect(roundsAfterSession('cancelled', 12)).toBeNull()
   })
 
   it('al terminar guarda las series elegidas y al cancelar no guarda', () => {

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Athlete } from '../domain/challenge.ts'
-import { formatClock, timerSnapshot, type TimerSnapshot } from '../domain/timer.ts'
+import { formatClock, readyCount, timerSnapshot, workoutStart, type TimerSnapshot } from '../domain/timer.ts'
 
 type SessionMode =
   | { kind: 'plan'; rounds: number }
+  | { kind: 'ready'; rounds: number; startedAt: number }
   | { kind: 'timer'; rounds: number; startedAt: number; pausedMs: number; pausedAt: number | null }
 
 type WakeLock = { release: () => Promise<void> }
@@ -58,14 +59,53 @@ export function SessionScreen({
 }) {
   const [mode, setMode] = useState<SessionMode>({ kind: 'plan', rounds: initialRounds })
   const [snap, setSnap] = useState<TimerSnapshot | null>(null)
+  const [ready, setReady] = useState<number | null>(null)
   const modeRef = useRef(mode)
   const finishRef = useRef(onFinish)
   const timerStartedAt = mode.kind === 'timer' ? mode.startedAt : 0
+  const readyStartedAt = mode.kind === 'ready' ? mode.startedAt : 0
 
   useEffect(() => {
     modeRef.current = mode
     finishRef.current = onFinish
   })
+
+  useEffect(() => {
+    if (readyStartedAt === 0) return
+    const announced = { current: 0 }
+    let moved = false
+
+    const tick = () => {
+      const current = modeRef.current
+      if (current.kind !== 'ready' || current.startedAt !== readyStartedAt || moved) return
+      const count = readyCount(current.startedAt, Date.now())
+      if (count === null) {
+        moved = true
+        setReady(null)
+        setMode({
+          kind: 'timer',
+          rounds: current.rounds,
+          startedAt: workoutStart(current.startedAt),
+          pausedMs: 0,
+          pausedAt: null,
+        })
+        return
+      }
+      setReady(count)
+      if (count !== announced.current) {
+        announced.current = count
+        cue()
+      }
+    }
+
+    tick()
+    const id = window.setInterval(tick, 200)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [readyStartedAt])
 
   useEffect(() => {
     if (timerStartedAt === 0) return
@@ -126,7 +166,11 @@ export function SessionScreen({
   }
 
   return (
-    <div className="session" data-plate={athlete.plate} data-date={today}>
+    <div
+      className={mode.kind === 'timer' ? 'session session-run' : 'session'}
+      data-plate={athlete.plate}
+      data-date={today}
+    >
       {mode.kind === 'plan' ? (
         <div className="stepper session-stepper">
           <button type="button" className="step" aria-label="Menos" onClick={() => shift(-1)}>
@@ -139,26 +183,26 @@ export function SessionScreen({
           <button
             type="button"
             className="primary confirm"
-            onClick={() =>
-              setMode({
-                kind: 'timer',
-                rounds: mode.rounds,
-                startedAt: Date.now(),
-                pausedMs: 0,
-                pausedAt: null,
-              })
-            }
+            onClick={() => setMode({ kind: 'ready', rounds: mode.rounds, startedAt: Date.now() })}
           >
             Empezar
           </button>
         </div>
-      ) : snap ? (
+      ) : mode.kind === 'ready' ? (
+        <div className="ready">
+          <p className="ready-count">{ready ?? 5}</p>
+          <button type="button" className="step" onClick={onCancel}>
+            Cancelar
+          </button>
+        </div>
+      ) : snap && mode.kind === 'timer' ? (
         <div className="timer">
           <p className="series">
             {snap.series}/{mode.rounds}
           </p>
-          <p className="countdown">{formatClock(snap.remainingMs)}</p>
-          <div className="timer-actions">
+          <div className="timer-center">
+            <p className="countdown">{formatClock(snap.remainingMs)}</p>
+            <div className="timer-actions">
             <button
               type="button"
               className="step"
@@ -181,6 +225,7 @@ export function SessionScreen({
             <button type="button" className="step" onClick={onCancel}>
               Cancelar
             </button>
+            </div>
           </div>
         </div>
       ) : null}

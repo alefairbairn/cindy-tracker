@@ -1,4 +1,17 @@
 export const SESSION_MS = 20 * 60 * 1000
+export const READY_MS = 5000
+
+/** 5, 4, 3, 2, 1 from a start timestamp. Null when the 20 minutes should begin. */
+export function readyCount(startedAt: number, now: number): number | null {
+  const elapsed = now - startedAt
+  if (elapsed < 0) return 5
+  if (elapsed >= READY_MS) return null
+  return 5 - Math.floor(elapsed / 1000)
+}
+
+export function workoutStart(readyStartedAt: number): number {
+  return readyStartedAt + READY_MS
+}
 
 export function intervalMs(count: number): number {
   return SESSION_MS / count
