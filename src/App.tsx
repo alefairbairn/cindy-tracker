@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ATHLETES, athleteById, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
+import { ATHLETES, advanceToday, athleteById, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
 import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals } from './domain/logs.ts'
 import { roundsForEdit } from './domain/stats.ts'
-import { loadBoard, saveBoard } from './data/board.ts'
+import { commitSnapshot, loadBoard, saveBoard, saveCelebration } from './data/board.ts'
 import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
 import { AthleteColumn } from './components/AthleteColumn.tsx'
 import { PlateShatter } from './components/PlateShatter.tsx'
@@ -23,6 +23,7 @@ function Board() {
   const [mode, setMode] = useState<'local' | 'shared'>('local')
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
+  const [warning, setWarning] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<AthleteId | null>(null)
   const saving = useRef(false)
 
@@ -30,18 +31,22 @@ function Board() {
     if (saving.current) return
     const snapshot = await loadBoard(io)
     if (saving.current) return
+    commitSnapshot(io, snapshot)
     setLogs(snapshot.logs)
     setGoals(snapshot.goals)
     setMode(snapshot.mode)
+    setWarning(snapshot.warning)
   }, [io])
 
   useEffect(() => {
     let active = true
     void loadBoard(io).then((snapshot) => {
-      if (!active) return
+      if (!active || saving.current) return
+      commitSnapshot(io, snapshot)
       setLogs(snapshot.logs)
       setGoals(snapshot.goals)
       setMode(snapshot.mode)
+      setWarning(snapshot.warning)
     })
     return () => {
       active = false
@@ -50,7 +55,7 @@ function Board() {
 
   useEffect(() => {
     function syncToday() {
-      setToday(todayISO())
+      setToday((shown) => advanceToday(shown))
     }
     function onStorage(event: StorageEvent) {
       if (event.key !== LOG_STORAGE_KEY || !event.newValue) return
@@ -77,6 +82,11 @@ function Board() {
   }, [refreshFromStore])
 
   useEffect(() => {
+    const timer = window.setInterval(() => setToday((shown) => advanceToday(shown)), TODAY_ROLL_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
     if (mode !== 'shared') return
     const timer = window.setInterval(() => {
       if (document.hidden) return
@@ -85,49 +95,45 @@ function Board() {
     return () => window.clearInterval(timer)
   }, [mode, refreshFromStore])
 
-  async function onGoal(athleteId: AthleteId, next: number) {
-    if (!logs) return
-    const goalsNext = { ...goals, [athleteId]: next }
-    const updatedAt = new Date().toISOString()
-    io.writeGoals?.(goalsNext, updatedAt)
+  async function persist(nextLogs: DayLog[], celebrate: AthleteId | null) {
     saving.current = true
     try {
-      const saved = await saveBoard(io, logs)
-      if (!saved.ok) return
+      const saved = await saveBoard(io, nextLogs)
+      if (!saved.ok) {
+        setWarning(saved.warning)
+        return
+      }
       setLogs(saved.logs)
       setGoals(saved.goals)
+      if (!saveCelebration(saved)) {
+        setWarning(saved.warning)
+        return
+      }
+      setWarning(null)
+      if (celebrate) setFx((current) => ({ id: current.id + 1, tone: plateOf(celebrate) }))
     } finally {
       saving.current = false
     }
   }
 
+  async function onGoal(athleteId: AthleteId, next: number) {
+    if (!logs) return
+    const goalsNext = { ...goals, [athleteId]: next }
+    const updatedAt = new Date().toISOString()
+    io.writeGoals?.(goalsNext, updatedAt)
+    await persist(logs, null)
+  }
+
   async function onClear(athleteId: AthleteId, date: string) {
     if (!logs) return
-    saving.current = true
-    try {
-      const saved = await saveBoard(io, clearDay(logs, athleteId, date))
-      if (!saved.ok) return
-      setLogs(saved.logs)
-      setGoals(saved.goals)
-    } finally {
-      saving.current = false
-    }
+    await persist(clearDay(logs, athleteId, date), null)
   }
 
   async function onSave(athleteId: AthleteId, date: string, rounds: number) {
     if (!logs) return
     const result = saveDay(logs, { athleteId, date, rounds })
     if (!result.ok) return
-    saving.current = true
-    try {
-      const saved = await saveBoard(io, result.logs)
-      if (!saved.ok) return
-      setLogs(saved.logs)
-      setGoals(saved.goals)
-      setFx((current) => ({ id: current.id + 1, tone: plateOf(athleteId) }))
-    } finally {
-      saving.current = false
-    }
+    await persist(result.logs, athleteId)
   }
 
   const session = sessionId && logs ? athleteById(sessionId) : null
@@ -141,13 +147,20 @@ function Board() {
           initialRounds={roundsForEdit(logs ?? [], session.id, today)}
           onCancel={() => setSessionId(null)}
           onFinish={(rounds) => {
-            void onSave(session.id, today, rounds)
+            const date = todayISO()
+            setToday(date)
+            void onSave(session.id, date, rounds)
             setSessionId(null)
           }}
         />
       ) : (
         <main className="wrap">
           <h1>Pepe vs Chule</h1>
+          {warning ? (
+            <p className="sync-warning" role="status">
+              {warning}
+            </p>
+          ) : null}
           {logs ? (
             <div className="panels">
               {ATHLETES.map((athlete) => (

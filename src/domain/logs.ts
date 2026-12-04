@@ -19,6 +19,8 @@ export interface BoardDocument {
   logs: DayLog[]
   goals: Goals
   goalsUpdatedAt: string
+  /** Número de la última escritura que este documento ya incluye. 0 si el jsonb todavía no lo trae. */
+  revision: number
 }
 
 export type SaveDayError = 'date-out-of-range' | 'rounds-invalid' | 'date-taken'
@@ -83,7 +85,11 @@ function parseGoals(value: unknown): Goals {
 }
 
 function emptyDocument(logs: DayLog[] = []): BoardDocument {
-  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '' }
+  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '', revision: 0 }
+}
+
+function parseRevision(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0
 }
 
 export function parseBoardDocument(value: unknown): BoardDocument {
@@ -93,7 +99,7 @@ export function parseBoardDocument(value: unknown): BoardDocument {
   const record = payload as Record<string, unknown>
   const logs = parseLogList(record.logs ?? payload)
   const goalsUpdatedAt = typeof record.goalsUpdatedAt === 'string' ? record.goalsUpdatedAt : ''
-  return { logs, goals: parseGoals(record.goals), goalsUpdatedAt }
+  return { logs, goals: parseGoals(record.goals), goalsUpdatedAt, revision: parseRevision(record.revision) }
 }
 
 function unwrapBoard(value: unknown): unknown {

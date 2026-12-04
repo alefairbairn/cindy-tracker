@@ -67,6 +67,14 @@ h2 {
   text-align: center;
 }
 
+.sync-warning {
+  margin: 1.4rem auto 0;
+  max-width: 28rem;
+  text-align: center;
+  color: #ffb4a8;
+  font-size: 1.25rem;
+}
+
 .panels {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSupabaseBody, readSupabaseConfig } from './supabase.ts'
+import { parseSupabaseBody, readSupabaseConfig, revisionFilter } from './supabase.ts'
 
 const eloy = {
   athleteId: 'eloy',
@@ -32,6 +32,11 @@ describe('supabase', () => {
     expect(result.warning).toBeNull()
     expect(result.config?.url).toBe('https://example.supabase.co/')
     expect(result.config?.anonKey).toBe('test-anon-key')
+  })
+
+  it('filtra la revisión adentro del jsonb, también si todavía no existe', () => {
+    expect(revisionFilter(0)).toBe('or=(logs->>revision.eq.0,logs->>revision.is.null)')
+    expect(revisionFilter(4)).toBe('logs->>revision=eq.4')
   })
 
   it('lee la fila de Supabase, un objeto logs, o una pizarra vacía', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadBoard, saveBoard, type BoardIO } from './board.ts'
+import { commitSnapshot, loadBoard, RevisionConflict, saveBoard, saveCelebration, type BoardIO } from './board.ts'
 import { DEFAULT_GOALS } from '../domain/logs.ts'
 import type { DayLog } from '../domain/logs.ts'
 
@@ -64,6 +64,7 @@ describe('capa de datos', () => {
       goalsUpdatedAt: '',
       mode: 'local',
       warning: null,
+      revision: 0,
     })
     const saved = await saveBoard(env.io, [eloy, alejandroNewer])
     expect(saved).toMatchObject({ ok: true, warning: null, logs: [eloy, alejandroNewer] })
@@ -170,5 +171,118 @@ describe('capa de datos', () => {
     const saved = await saveBoard(env.io, [alejandroNewer])
     expect(saved.logs).toEqual([alejandroNewer])
     expect(env.remote()).toEqual([alejandroNewer])
+  })
+
+  it('no adelanta la base hasta confirmar el refresco, así un guardado viejo no borra', async () => {
+    const env = setup({ local: [eloy], remote: [eloy, alejandroNewer] })
+    let base = [eloy]
+    env.io.readBase = () => base
+    env.io.writeBase = (logs) => {
+      base = logs
+    }
+    const snapshot = await loadBoard(env.io)
+    expect(snapshot.logs).toEqual([alejandroNewer, eloy])
+    expect(base).toEqual([eloy])
+    const saved = await saveBoard(env.io, [eloy])
+    expect(saved.logs).toEqual([alejandroNewer, eloy])
+    commitSnapshot(env.io, snapshot)
+    expect(base).toEqual([alejandroNewer, eloy])
+  })
+
+  it('si el remoto falla no festeja, no mueve la base y el refresco reintenta', async () => {
+    let fail = true
+    let remote: DayLog[] = []
+    let base: DayLog[] = []
+    const io: BoardIO = {
+      readLocal: () => remote,
+      writeLocal: (logs) => {
+        remote = logs
+      },
+      readBase: () => base,
+      writeBase: (logs) => {
+        base = logs
+      },
+      readRemote: async () => ({ logs: base.length ? remote : [], revision: 0 }),
+      writeRemote: async (board) => {
+        if (fail) throw new Error('write')
+        remote = board.logs
+      },
+    }
+    const saved = await saveBoard(io, [eloy])
+    expect(saved.ok).toBe(true)
+    expect(saved.warning).toMatch(/almacén/)
+    expect(saveCelebration(saved)).toBe(false)
+    expect(base).toEqual([])
+    fail = false
+    io.readRemote = async () => ({ logs: [], revision: 0 })
+    const snapshot = await loadBoard(io)
+    expect(snapshot.warning).toBeNull()
+    expect(snapshot.logs).toEqual([eloy])
+    expect(remote).toEqual([eloy])
+  })
+
+  it('reintenta si el otro teléfono escribió en el medio', async () => {
+    let revision = 0
+    let remote: DayLog[] = []
+    let raced = false
+    const io: BoardIO = {
+      readLocal: () => [eloy],
+      writeLocal: () => {},
+      readRemote: async () => ({ logs: remote, revision, goals: DEFAULT_GOALS, goalsUpdatedAt: '' }),
+      writeRemote: async (board, expected) => {
+        if (!raced) {
+          raced = true
+          revision = 1
+          remote = [alejandroNewer]
+          throw new RevisionConflict()
+        }
+        if (expected !== revision) throw new RevisionConflict()
+        revision = expected + 1
+        remote = board.logs
+      },
+    }
+    const saved = await saveBoard(io, [eloy])
+    expect(saved.warning).toBeNull()
+    expect(saved.logs).toEqual([alejandroNewer, eloy])
+    expect(remote).toEqual([alejandroNewer, eloy])
+    expect(revision).toBe(2)
+  })
+
+  it('dos teléfonos guardando días distintos se quedan con los dos', async () => {
+    let store = { logs: [] as DayLog[], revision: 0 }
+    let reads = 0
+    let release: () => void = () => {}
+    const bothRead = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    function client(mine: DayLog[]): BoardIO {
+      let local = mine
+      return {
+        readLocal: () => local,
+        writeLocal: (logs) => {
+          local = logs
+        },
+        readBase: () => [],
+        readRemote: async () => {
+          const body = { logs: store.logs, revision: store.revision, goals: DEFAULT_GOALS, goalsUpdatedAt: '' }
+          reads += 1
+          if (reads === 2) release()
+          return body
+        },
+        writeRemote: async (board, expected) => {
+          await bothRead
+          if (expected !== store.revision) throw new RevisionConflict()
+          store = { logs: board.logs, revision: expected + 1 }
+        },
+      }
+    }
+    const [left, right] = await Promise.all([
+      saveBoard(client([eloy]), [eloy]),
+      saveBoard(client([alejandroNewer]), [alejandroNewer]),
+    ])
+    expect(left.warning).toBeNull()
+    expect(right.warning).toBeNull()
+    expect(store.logs).toEqual([alejandroNewer, eloy])
+    expect(store.revision).toBe(2)
   })
 })

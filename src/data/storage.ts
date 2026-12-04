@@ -76,7 +76,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
   if (supabase.config) {
     const config = supabase.config
     io.readRemote = () => readSupabaseBoard(config)
-    io.writeRemote = (board) => writeSupabaseBoard(config, board)
+    io.writeRemote = (board, expectedRevision) => writeSupabaseBoard(config, board, expectedRevision)
     return { io, configWarning: null }
   }
 

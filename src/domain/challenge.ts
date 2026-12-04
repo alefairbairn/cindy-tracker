@@ -74,6 +74,15 @@ export function defaultLogDate(now = new Date()): string {
   return todayISO(now)
 }
 
+/** Cada cuánto se revisa si el día de Buenos Aires ya cambió con la pestaña abierta. */
+export const TODAY_ROLL_MS = 30_000
+
+/** Fecha que hay que mostrar o guardar ahora. Si el día cambió, devuelve el nuevo. */
+export function advanceToday(shown: string, now = new Date()): string {
+  const next = todayISO(now)
+  return next === shown ? shown : next
+}
+
 export type DayMark = 'done' | 'open' | 'today' | 'future'
 
 export interface CalendarCell {

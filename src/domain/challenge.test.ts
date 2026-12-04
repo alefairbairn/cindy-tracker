@@ -8,6 +8,7 @@ import {
   isRealDate,
   monthGrid,
   roundLabel,
+  advanceToday,
   todayISO,
 } from './challenge.ts'
 
@@ -40,6 +41,9 @@ describe('diciembre 2026', () => {
     expect(todayISO(new Date('2026-12-01T03:05:00.000Z'))).toBe('2026-12-01')
     expect(todayISO(new Date('2026-12-01T02:30:00.000Z'))).toBe('2026-11-30')
     expect(todayISO(new Date('2026-12-02T03:59:30.898Z'))).toBe('2026-12-02')
+    expect(advanceToday('2026-12-02', new Date('2026-12-03T02:59:59.000Z'))).toBe('2026-12-02')
+    expect(advanceToday('2026-12-02', new Date('2026-12-03T03:00:00.000Z'))).toBe('2026-12-03')
+    expect(advanceToday('2026-12-01', new Date('2026-12-02T23:51:10.467Z'))).toBe('2026-12-02')
     expect(addDays('2026-12-01', 1)).toBe('2026-12-02')
     expect(addDays('2026-12-01', -1)).toBe('2026-11-30')
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')

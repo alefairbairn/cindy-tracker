@@ -1,4 +1,5 @@
 import { parseLogList, type BoardDocument, type DayLog } from '../domain/logs.ts'
+import { RevisionConflict } from './board.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 
 export const SUPABASE_ROW_ID = 'board'
@@ -65,22 +66,58 @@ export async function readSupabaseBoard(config: SupabaseConfig): Promise<unknown
   return (await response.json()) as unknown
 }
 
-export async function writeSupabaseBoard(config: SupabaseConfig, board: BoardDocument): Promise<void> {
-  const response = await fetch(boardUrl(config, 'on_conflict=id'), {
+/** Filtro PostgREST sobre el jsonb existente. Revisión 0 también matchea filas viejas sin el campo. */
+export function revisionFilter(expectedRevision: number): string {
+  if (expectedRevision <= 0) return 'or=(logs->>revision.eq.0,logs->>revision.is.null)'
+  return `logs->>revision=eq.${expectedRevision}`
+}
+
+function storedLogs(board: BoardDocument, revision: number) {
+  return {
+    logs: board.logs,
+    goals: board.goals,
+    goalsUpdatedAt: board.goalsUpdatedAt,
+    revision,
+  }
+}
+
+async function representation(response: Response): Promise<unknown[]> {
+  if (!response.ok) throw new Error(`${response.status}`)
+  if (response.status === 204) return []
+  const text = await response.text()
+  if (!text) return []
+  const body = JSON.parse(text) as unknown
+  return Array.isArray(body) ? body : []
+}
+
+export async function writeSupabaseBoard(
+  config: SupabaseConfig,
+  board: BoardDocument,
+  expectedRevision: number,
+): Promise<void> {
+  const nextRevision = expectedRevision + 1
+  const patched = await fetch(boardUrl(config, `id=eq.${SUPABASE_ROW_ID}&${revisionFilter(expectedRevision)}`), {
+    method: 'PATCH',
+    cache: 'no-store',
+    headers: headers(config.anonKey, {
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+    }),
+    body: JSON.stringify({ logs: storedLogs(board, nextRevision) }),
+  })
+  const updated = await representation(patched)
+  if (updated.length > 0) return
+  if (expectedRevision > 0) throw new RevisionConflict()
+
+  const inserted = await fetch(boardUrl(config, 'on_conflict=id'), {
     method: 'POST',
     cache: 'no-store',
     headers: headers(config.anonKey, {
       'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal',
+      Prefer: 'resolution=ignore-duplicates,return=representation',
     }),
-    body: JSON.stringify({
-      id: SUPABASE_ROW_ID,
-      logs: {
-        logs: board.logs,
-        goals: board.goals,
-        goalsUpdatedAt: board.goalsUpdatedAt,
-      },
-    }),
+    body: JSON.stringify({ id: SUPABASE_ROW_ID, logs: storedLogs(board, nextRevision) }),
   })
-  if (!response.ok) throw new Error(`POST ${response.status}`)
+  const created = await representation(inserted)
+  if (created.length === 0) throw new RevisionConflict()
 }

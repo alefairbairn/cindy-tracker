@@ -92,15 +92,16 @@ Esas variables `VITE_` quedan dentro del JavaScript público. La clave anon est�
 
 Para probar en la computadora, las mismas dos variables van en `.env` (no se sube a git). Hay que reiniciar `npm run dev`.
 
-Al guardar, cada teléfono lee la pizarra remota, la mezcla con la suya y vuelve a escribir. Un día que solo cambió uno se respeta, incluso si lo borró. Si los dos editaron el mismo día, queda el `updatedAt` más nuevo. Con la pestaña abierta, se vuelve a leer cada 20 segundos. Si Supabase no responde, se usa la copia de este teléfono.
+Al guardar, cada teléfono lee la pizarra remota, la mezcla con la suya y vuelve a escribir. Un día que solo cambió uno se respeta, incluso si lo borró. Si los dos editaron el mismo día, queda el `updatedAt` más nuevo. Con la pestaña abierta, se vuelve a leer cada 20 segundos. Si Supabase no responde, queda en este teléfono, se avisa en la pizarra y el próximo refresco lo reintenta.
 
-No hace falta cambiar la tabla. Las metas viven dentro del mismo `logs` jsonb. Un array viejo sigue leyéndose. Cuando hay metas, el valor queda así:
+No hace falta cambiar la tabla. Las metas y un `revision` viven dentro del mismo `logs` jsonb. Un array viejo sigue leyéndose (`revision` 0). La escritura es un `PATCH` condicional: solo pega si `logs->>revision` sigue siendo el que se leyó. Si el otro teléfono escribió en el medio, se vuelve a leer y se mezcla. No hay columna nueva.
 
 ```json
 {
   "logs": [{ "date": "2026-12-01", "rounds": 12, "athleteId": "alejandro", "updatedAt": "2026-12-02T03:59:30.898Z" }],
   "goals": { "alejandro": 20, "eloy": 25 },
-  "goalsUpdatedAt": "2026-12-02T12:00:00.000Z"
+  "goalsUpdatedAt": "2026-12-02T12:00:00.000Z",
+  "revision": 4
 }
 ```
 
