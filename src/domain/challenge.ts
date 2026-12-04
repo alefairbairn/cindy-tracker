@@ -92,6 +92,16 @@ export interface CalendarCell {
   today: boolean
 }
 
+/** Hoy y los días pasados abren el registro a mano. El futuro no. */
+export function canEditDay(date: string, today: string): boolean {
+  return date <= today
+}
+
+/** Si el diálogo es el de hoy, la fecha se calcula al confirmar. */
+export function dateForManualSave(editingToday: boolean, openedDate: string, now = new Date()): string {
+  return editingToday ? todayISO(now) : openedDate
+}
+
 export function monthGrid(today: string, counted: ReadonlySet<string>): Array<CalendarCell | null> {
   const [year, month] = today.split('-').map(Number)
   const first = new Date(year, month - 1, 1)

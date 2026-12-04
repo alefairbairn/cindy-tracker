@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   ATHLETES,
+  canEditDay,
   countsAsDone,
+  dateForManualSave,
   defaultLogDate,
   formatDay,
   isRealDate,
@@ -71,6 +73,15 @@ describe('diciembre 2026', () => {
     expect(todayCell?.mark).toBe('done')
     expect(todayCell?.today).toBe(true)
     expect(paintedToday.find((cell) => cell?.day === 3)?.today).toBe(false)
+  })
+
+  it('hoy se anota a mano y la fecha se toma al guardar', () => {
+    expect(canEditDay('2026-12-01', '2026-12-02')).toBe(true)
+    expect(canEditDay('2026-12-02', '2026-12-02')).toBe(true)
+    expect(canEditDay('2026-12-03', '2026-12-02')).toBe(false)
+    expect(dateForManualSave(false, '2026-12-01', new Date('2026-12-03T03:00:00.000Z'))).toBe('2026-12-01')
+    expect(dateForManualSave(true, '2026-12-02', new Date('2026-12-03T02:59:59.000Z'))).toBe('2026-12-02')
+    expect(dateForManualSave(true, '2026-12-02', new Date('2026-12-03T03:00:00.000Z'))).toBe('2026-12-03')
   })
 
   it('escribe el día en corto', () => {

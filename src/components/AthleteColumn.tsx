@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { monthGrid, type Athlete, type CalendarCell } from '../domain/challenge.ts'
+import { canEditDay, dateForManualSave, monthGrid, type Athlete, type CalendarCell } from '../domain/challenge.ts'
 import { countedDates, monthHighlights, roundsForEdit } from '../domain/stats.ts'
 import type { DayLog } from '../domain/logs.ts'
 import type { DayHighlight } from '../domain/stats.ts'
@@ -30,7 +30,7 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
   const counted = countedDates(logs, athlete.id, month)
   const cells = monthGrid(today, counted)
   const highlights = monthHighlights(logs, athlete.id, month)
-  const [edit, setEdit] = useState<{ date: string; rounds: number } | null>(null)
+  const [edit, setEdit] = useState<{ date: string; rounds: number; live: boolean } | null>(null)
 
   function shift(delta: number) {
     setEdit((current) =>
@@ -54,7 +54,7 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
       <div className="cal">
         {cells.map((cell, index) => {
           if (!cell) return <span key={`pad-${index}`} className="day day-pad" />
-          if (cell.date >= today) {
+          if (!canEditDay(cell.date, today)) {
             return (
               <span key={cell.date} className={dayClass(cell)}>
                 {cell.day}
@@ -67,7 +67,11 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
               type="button"
               className={dayClass(cell)}
               onClick={() =>
-                setEdit({ date: cell.date, rounds: roundsForEdit(logs, athlete.id, cell.date) })
+                setEdit({
+                  date: cell.date,
+                  rounds: roundsForEdit(logs, athlete.id, cell.date),
+                  live: cell.today,
+                })
               }
             >
               {cell.day}
@@ -89,7 +93,7 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
             type="button"
             className="primary confirm"
             onClick={() => {
-              onSave(edit.date, edit.rounds)
+              onSave(dateForManualSave(edit.live, edit.date), edit.rounds)
               setEdit(null)
             }}
           >
@@ -99,7 +103,7 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
             type="button"
             className="step clear"
             onClick={() => {
-              onClear(edit.date)
+              onClear(dateForManualSave(edit.live, edit.date))
               setEdit(null)
             }}
           >
