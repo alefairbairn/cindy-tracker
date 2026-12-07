@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { playVacuna } from '../audio/shout.ts'
 import { canEditDay, dateForManualSave, monthGrid, type Athlete, type CalendarCell } from '../domain/challenge.ts'
 import { countedDates, monthHighlights, roundsForEdit } from '../domain/stats.ts'
 import type { DayLog } from '../domain/logs.ts'
@@ -148,7 +149,15 @@ export function AthleteColumn({
         </button>
       )}
       {onSaveVaccination ? (
-        <button type="button" className="vax-btn" aria-pressed={vaxPicking} onClick={() => setVaxPicking((open) => !open)}>
+        <button
+          type="button"
+          className="vax-btn"
+          aria-pressed={vaxPicking}
+          onClick={() => {
+            playVacuna()
+            setVaxPicking((open) => !open)
+          }}
+        >
           {athlete.name}, ¿qué día la vas a vacunar? 💉
         </button>
       ) : null}
