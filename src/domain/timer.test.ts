@@ -13,6 +13,7 @@ import {
   workoutCues,
   workoutStart,
 } from './timer.ts'
+import { ATHLETES } from './challenge.ts'
 import { saveDay } from './logs.ts'
 import { roundsForEdit } from './stats.ts'
 import type { DayLog } from './logs.ts'
@@ -83,6 +84,18 @@ describe('timer de 20 minutos', () => {
     expect(workoutCues(1)).toEqual([])
     const once = workoutCues(12).filter((cue) => cue.kind === 'segundita')
     expect(once).toEqual([{ at: start, kind: 'segundita' }])
+  })
+
+  it('la segundita de la serie 2 suena igual para Pepe, Chule y Tincho', () => {
+    const start = intervalMs(12)
+    expect(ATHLETES.map((athlete) => athlete.id)).toEqual(['eloy', 'alejandro', 'martin'])
+    for (const athlete of ATHLETES) {
+      const cues = cuesBetween(12, start - 1, start).filter((cue) => cue.kind === 'segundita')
+      expect({ athleteId: athlete.id, cues }).toEqual({
+        athleteId: athlete.id,
+        cues: [{ at: start, kind: 'segundita' }],
+      })
+    }
   })
 })
 
