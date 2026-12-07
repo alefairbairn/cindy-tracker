@@ -65,6 +65,7 @@ describe('capa de datos', () => {
       mode: 'local',
       warning: null,
       revision: 0,
+      vaccinations: {},
     })
     const saved = await saveBoard(env.io, [eloy, alejandroNewer])
     expect(saved).toMatchObject({ ok: true, warning: null, logs: [eloy, alejandroNewer] })
@@ -135,10 +136,10 @@ describe('capa de datos', () => {
       storedGoals = { goals, goalsUpdatedAt }
     }
     env.io.readBase = () => [eloy]
-    env.io.writeGoals?.( { eloy: 22, alejandro: 20 }, '2026-12-02T12:00:00.000Z')
+    env.io.writeGoals?.({ eloy: 22, alejandro: 20, martin: 5 }, '2026-12-02T12:00:00.000Z')
     const saved = await saveBoard(env.io, [eloy])
     expect(saved.logs).toEqual([eloy])
-    expect(saved.goals).toEqual({ eloy: 22, alejandro: 20 })
+    expect(saved.goals).toEqual({ eloy: 22, alejandro: 20, martin: 5 })
     expect(env.remote()).toEqual([eloy])
   })
 

@@ -1,4 +1,5 @@
-import { isRealDate, type AthleteId } from './challenge.ts'
+import { ATHLETES, isRealDate, type AthleteId } from './challenge.ts'
+import { parseVaccinations, type Vaccinations } from './vaccinations.ts'
 
 export interface DayLog {
   athleteId: AthleteId
@@ -8,12 +9,9 @@ export interface DayLog {
   deleted?: boolean
 }
 
-export interface Goals {
-  eloy: number
-  alejandro: number
-}
+export type Goals = Record<AthleteId, number>
 
-export const DEFAULT_GOALS: Goals = { eloy: 25, alejandro: 20 }
+export const DEFAULT_GOALS: Goals = { eloy: 25, alejandro: 20, martin: 5 }
 
 export interface BoardDocument {
   logs: DayLog[]
@@ -21,11 +19,12 @@ export interface BoardDocument {
   goalsUpdatedAt: string
   /** Número de la última escritura que este documento ya incluye. 0 si el jsonb todavía no lo trae. */
   revision: number
+  vaccinations: Vaccinations
 }
 
 export type SaveDayError = 'date-out-of-range' | 'rounds-invalid' | 'date-taken'
 
-const ATHLETE_IDS = new Set<AthleteId>(['eloy', 'alejandro'])
+const ATHLETE_IDS = new Set<AthleteId>(ATHLETES.map((athlete) => athlete.id))
 const EPOCH = '1970-01-01T00:00:00.000Z'
 
 export function parseRoundsInput(raw: string): number | null {
@@ -76,7 +75,7 @@ function parseGoals(value: unknown): Goals {
   const goals = { ...DEFAULT_GOALS }
   if (!value || typeof value !== 'object') return goals
   const record = value as Record<string, unknown>
-  for (const id of ['eloy', 'alejandro'] as const) {
+  for (const id of ATHLETES.map((athlete) => athlete.id)) {
     const raw = record[id]
     const number = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : NaN
     if (Number.isInteger(number) && number >= 1 && number <= 99) goals[id] = number
@@ -85,7 +84,7 @@ function parseGoals(value: unknown): Goals {
 }
 
 function emptyDocument(logs: DayLog[] = []): BoardDocument {
-  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '', revision: 0 }
+  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '', revision: 0, vaccinations: {} }
 }
 
 function parseRevision(value: unknown): number {
@@ -99,7 +98,13 @@ export function parseBoardDocument(value: unknown): BoardDocument {
   const record = payload as Record<string, unknown>
   const logs = parseLogList(record.logs ?? payload)
   const goalsUpdatedAt = typeof record.goalsUpdatedAt === 'string' ? record.goalsUpdatedAt : ''
-  return { logs, goals: parseGoals(record.goals), goalsUpdatedAt, revision: parseRevision(record.revision) }
+  return {
+    logs,
+    goals: parseGoals(record.goals),
+    goalsUpdatedAt,
+    revision: parseRevision(record.revision),
+    vaccinations: parseVaccinations(record.vaccinations),
+  }
 }
 
 function unwrapBoard(value: unknown): unknown {

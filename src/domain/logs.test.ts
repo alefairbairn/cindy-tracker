@@ -147,7 +147,9 @@ describe('registros', () => {
       },
     ])
     expect(wrapped.logs).toEqual([painted])
-    expect(wrapped.goals).toEqual({ alejandro: 18, eloy: 30 })
+    expect(wrapped.goals).toEqual({ alejandro: 18, eloy: 30, martin: 5 })
+    expect(parseBoardDocument({ logs: [], goals: { eloy: 25, alejandro: 20 } }).goals).toEqual(DEFAULT_GOALS)
+    expect(parseBoardDocument({ logs: [] }).vaccinations).toEqual({})
     expect(wrapped.goalsUpdatedAt).toBe('2026-12-02T12:00:00.000Z')
     expect(parseBoardDocument([painted]).revision).toBe(0)
     expect(wrapped.revision).toBe(4)
@@ -156,15 +158,17 @@ describe('registros', () => {
   it('la meta más nueva gana entera', () => {
     const older: BoardDocument = {
       logs: [],
-      goals: { eloy: 25, alejandro: 20 },
+      goals: { eloy: 25, alejandro: 20, martin: 5 },
       goalsUpdatedAt: '2026-12-02T10:00:00.000Z',
       revision: 0,
+      vaccinations: {},
     }
     const newer: BoardDocument = {
       logs: [],
-      goals: { eloy: 22, alejandro: 21 },
+      goals: { eloy: 22, alejandro: 21, martin: 5 },
       goalsUpdatedAt: '2026-12-02T11:00:00.000Z',
       revision: 0,
+      vaccinations: {},
     }
     expect(mergeGoals(older, newer)).toEqual({
       goals: newer.goals,

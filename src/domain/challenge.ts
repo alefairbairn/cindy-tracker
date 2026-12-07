@@ -4,9 +4,14 @@ export const CHALLENGE_END = '2026-12-31'
 export const MIN_COUNTED_ROUNDS = 10
 export const DEFAULT_ROUNDS = 12
 
+export const APP_TITLE = 'Cindy Challenge'
+export const APP_SUBTITLE = 'ft Russian Vaccination 💉'
+export const TINCHO_NAME = 'Tincho'
+
 export const ATHLETES = [
   { id: 'eloy', name: 'Pepe', goal: 25, plate: 'red' },
   { id: 'alejandro', name: 'Chule', goal: 20, plate: 'blue' },
+  { id: 'martin', name: TINCHO_NAME, goal: 5, plate: 'violet', tagline: 'ft russian vaccination 💉' },
 ] as const
 
 export type Athlete = (typeof ATHLETES)[number]

@@ -7,6 +7,7 @@ import {
   type DayLog,
   type Goals,
 } from '../domain/logs.ts'
+import { mergeVaccinations, vaccinationsEqual, type Vaccinations } from '../domain/vaccinations.ts'
 import { mergeSyncedBoard } from '../domain/sync.ts'
 
 export interface BoardIO {
@@ -14,6 +15,8 @@ export interface BoardIO {
   writeLocal: (logs: DayLog[]) => void
   readGoals?: () => Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'>
   writeGoals?: (goals: Goals, goalsUpdatedAt: string) => void
+  readVaccinations?: () => Vaccinations
+  writeVaccinations?: (vaccinations: Vaccinations) => void
   /** Última pizarra que este teléfono dejó sincronizada. Vacío si nunca sincronizó. */
   readBase?: () => DayLog[]
   writeBase?: (logs: DayLog[]) => void
@@ -38,6 +41,7 @@ export interface BoardSnapshot {
   goals: Goals
   goalsUpdatedAt: string
   revision: number
+  vaccinations: Vaccinations
   mode: 'local' | 'shared'
   warning: string | null
 }
@@ -49,6 +53,7 @@ export interface SaveResult {
   goals: Goals
   goalsUpdatedAt: string
   revision: number
+  vaccinations: Vaccinations
 }
 
 const WRITE_ATTEMPTS = 5
@@ -70,19 +75,36 @@ function localGoals(io: BoardIO): Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'
   return io.readGoals?.() ?? { goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '' }
 }
 
-function emptyResult(logs: DayLog[], goals: Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'>): Pick<BoardDocument, 'logs' | 'goals' | 'goalsUpdatedAt' | 'revision'> {
-  return { logs, ...goals, revision: 0 }
+function localVaccinations(io: BoardIO): Vaccinations {
+  return io.readVaccinations?.() ?? {}
+}
+
+function goalsMatch(left: Goals, right: Goals): boolean {
+  const ids = new Set<string>([...Object.keys(left), ...Object.keys(right)])
+  for (const id of ids) {
+    if (left[id as keyof Goals] !== right[id as keyof Goals]) return false
+  }
+  return true
+}
+
+function emptyResult(
+  io: BoardIO,
+  logs: DayLog[],
+  goals: Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'>,
+): Pick<BoardDocument, 'logs' | 'goals' | 'goalsUpdatedAt' | 'revision' | 'vaccinations'> {
+  return { logs, ...goals, revision: 0, vaccinations: localVaccinations(io) }
 }
 
 function synced(io: BoardIO, local: DayLog[], remoteBody: unknown): BoardDocument {
   const remote = parseBoardDocument(remoteBody)
   const base = io.readBase?.() ?? []
-  const goals = mergeGoals({ logs: [], revision: 0, ...localGoals(io) }, remote)
+  const goals = mergeGoals({ logs: [], revision: 0, vaccinations: {}, ...localGoals(io) }, remote)
   return {
     logs: mergeSyncedBoard(base, local, remote.logs),
     goals: goals.goals,
     goalsUpdatedAt: goals.goalsUpdatedAt,
     revision: remote.revision,
+    vaccinations: mergeVaccinations(localVaccinations(io), remote.vaccinations),
   }
 }
 
@@ -99,6 +121,11 @@ function remember(io: BoardIO, board: BoardDocument): boolean {
     localOk = false
   }
   try {
+    io.writeVaccinations?.(board.vaccinations)
+  } catch {
+    localOk = false
+  }
+  try {
     io.writeBase?.(board.logs)
   } catch {
     // La base es solo para el próximo merge.
@@ -109,9 +136,9 @@ function remember(io: BoardIO, board: BoardDocument): boolean {
 function sameRemote(board: BoardDocument, remote: BoardDocument): boolean {
   return (
     logsEqual(board.logs, remote.logs) &&
-    board.goals.eloy === remote.goals.eloy &&
-    board.goals.alejandro === remote.goals.alejandro &&
-    board.goalsUpdatedAt === remote.goalsUpdatedAt
+    goalsMatch(board.goals, remote.goals) &&
+    board.goalsUpdatedAt === remote.goalsUpdatedAt &&
+    vaccinationsEqual(board.vaccinations, remote.vaccinations)
   )
 }
 
@@ -139,14 +166,14 @@ export async function loadBoard(io: BoardIO): Promise<BoardSnapshot> {
   const local = io.readLocal()
   const goals = localGoals(io)
   if (!io.readRemote || !io.writeRemote) {
-    return { ...emptyResult(local, goals), mode: 'local', warning: null }
+    return { ...emptyResult(io, local, goals), mode: 'local', warning: null }
   }
 
   try {
     const merged = await mergeAndWrite(io, local)
     return { ...merged, mode: 'shared', warning: null }
   } catch {
-    return { ...emptyResult(local, goals), mode: 'shared', warning: OFFLINE }
+    return { ...emptyResult(io, local, goals), mode: 'shared', warning: OFFLINE }
   }
 }
 
@@ -166,8 +193,8 @@ export async function saveBoard(io: BoardIO, logs: DayLog[]): Promise<SaveResult
   const goals = localGoals(io)
   if (!io.readRemote || !io.writeRemote) {
     return localOk
-      ? { ok: true, warning: null, ...emptyResult(logs, goals) }
-      : { ok: false, warning: SAVE_LOCAL, ...emptyResult(logs, goals) }
+      ? { ok: true, warning: null, ...emptyResult(io, logs, goals) }
+      : { ok: false, warning: SAVE_LOCAL, ...emptyResult(io, logs, goals) }
   }
 
   try {
@@ -180,7 +207,7 @@ export async function saveBoard(io: BoardIO, logs: DayLog[]): Promise<SaveResult
     }
   } catch {
     return localOk
-      ? { ok: true, warning: SAVE_REMOTE, ...emptyResult(logs, goals) }
-      : { ok: false, warning: SAVE_NONE, ...emptyResult(logs, goals) }
+      ? { ok: true, warning: SAVE_REMOTE, ...emptyResult(io, logs, goals) }
+      : { ok: false, warning: SAVE_NONE, ...emptyResult(io, logs, goals) }
   }
 }

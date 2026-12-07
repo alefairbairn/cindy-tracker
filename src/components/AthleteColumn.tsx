@@ -3,10 +3,12 @@ import { canEditDay, dateForManualSave, monthGrid, type Athlete, type CalendarCe
 import { countedDates, monthHighlights, roundsForEdit } from '../domain/stats.ts'
 import type { DayLog } from '../domain/logs.ts'
 import type { DayHighlight } from '../domain/stats.ts'
+import { activeVaccinations, type Vaccination } from '../domain/vaccinations.ts'
 
-function dayClass(cell: CalendarCell): string {
+function dayClass(cell: CalendarCell, vaccinated: boolean): string {
   const today = cell.today && cell.mark !== 'today' ? ' day-today' : ''
-  return `day day-${cell.mark}${today}`
+  const vax = vaccinated ? ' day-vax' : ''
+  return `day day-${cell.mark}${today}${vax}`
 }
 
 function formatFact(item: DayHighlight): string {
@@ -23,14 +25,38 @@ interface AthleteColumnProps {
   onPlan: () => void
   goal: number
   onGoal: (goal: number) => void
+  shots?: Vaccination[]
+  onSaveVaccination?: (date: string) => void
+  onClearVaccination?: () => void
 }
 
-export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, goal, onGoal }: AthleteColumnProps) {
+export function AthleteColumn({
+  athlete,
+  today,
+  logs,
+  onSave,
+  onClear,
+  onPlan,
+  goal,
+  onGoal,
+  shots,
+  onSaveVaccination,
+  onClearVaccination,
+}: AthleteColumnProps) {
   const month = today.slice(0, 7)
   const counted = countedDates(logs, athlete.id, month)
   const cells = monthGrid(today, counted)
   const highlights = monthHighlights(logs, athlete.id, month)
   const [edit, setEdit] = useState<{ date: string; rounds: number; live: boolean } | null>(null)
+  const [vaxPicking, setVaxPicking] = useState(false)
+  const vaxDates = new Set(activeVaccinations(shots).map((shot) => shot.date))
+
+  function pickVaccination(date: string) {
+    if (!onSaveVaccination || !onClearVaccination) return
+    if (vaxDates.has(date)) onClearVaccination()
+    else onSaveVaccination(date)
+    setVaxPicking(false)
+  }
 
   function shift(delta: number) {
     setEdit((current) =>
@@ -51,12 +77,14 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
           +
         </button>
       </div>
+      {'tagline' in athlete && athlete.tagline ? <p className="fact tagline">{athlete.tagline}</p> : null}
       <div className="cal">
         {cells.map((cell, index) => {
           if (!cell) return <span key={`pad-${index}`} className="day day-pad" />
-          if (!canEditDay(cell.date, today)) {
+          const vaccinated = vaxDates.has(cell.date)
+          if (!vaxPicking && !vaccinated && !canEditDay(cell.date, today)) {
             return (
-              <span key={cell.date} className={dayClass(cell)}>
+              <span key={cell.date} className={dayClass(cell, vaccinated)}>
                 {cell.day}
               </span>
             )
@@ -65,14 +93,18 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
             <button
               key={cell.date}
               type="button"
-              className={dayClass(cell)}
-              onClick={() =>
+              className={dayClass(cell, vaccinated)}
+              onClick={() => {
+                if (vaxPicking || vaccinated) {
+                  pickVaccination(cell.date)
+                  return
+                }
                 setEdit({
                   date: cell.date,
                   rounds: roundsForEdit(logs, athlete.id, cell.date),
                   live: cell.today,
                 })
-              }
+              }}
             >
               {cell.day}
             </button>
@@ -115,6 +147,12 @@ export function AthleteColumn({ athlete, today, logs, onSave, onClear, onPlan, g
           {athlete.name}, ¿cuántas vas a hacer hoy?
         </button>
       )}
+      {onSaveVaccination ? (
+        <button type="button" className="vax-btn" aria-pressed={vaxPicking} onClick={() => setVaxPicking((open) => !open)}>
+          {athlete.name}, ¿qué día la vas a vacunar? 💉
+        </button>
+      ) : null}
+      {vaxPicking ? <p className="vax-hint">Tocá el día en el calendario.</p> : null}
       <p className="fact">Récord {highlights.record ? formatFact(highlights.record) : '—'}</p>
       <p className="fact">Último {highlights.last ? formatFact(highlights.last) : '—'}</p>
     </section>

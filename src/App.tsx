@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ATHLETES, advanceToday, athleteById, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
+import { APP_SUBTITLE, APP_TITLE, ATHLETES, advanceToday, athleteById, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
 import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals } from './domain/logs.ts'
+import { clearVaccinations, setVaccination, type Vaccinations } from './domain/vaccinations.ts'
 import { roundsForEdit } from './domain/stats.ts'
 import { commitSnapshot, loadBoard, saveBoard, saveCelebration } from './data/board.ts'
 import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
@@ -9,7 +10,7 @@ import { PlateShatter } from './components/PlateShatter.tsx'
 import { SessionScreen } from './components/SessionScreen.tsx'
 
 function plateOf(id: AthleteId): PlateTone {
-  return id === 'alejandro' ? 'blue' : 'red'
+  return athleteById(id).plate
 }
 
 export default function App() {
@@ -20,6 +21,7 @@ function Board() {
   const [io] = useState(() => createBrowserIO().io)
   const [logs, setLogs] = useState<DayLog[] | null>(null)
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS)
+  const [vaccinations, setVaccinations] = useState<Vaccinations>({})
   const [mode, setMode] = useState<'local' | 'shared'>('local')
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
@@ -34,6 +36,7 @@ function Board() {
     commitSnapshot(io, snapshot)
     setLogs(snapshot.logs)
     setGoals(snapshot.goals)
+    setVaccinations(snapshot.vaccinations)
     setMode(snapshot.mode)
     setWarning(snapshot.warning)
   }, [io])
@@ -45,6 +48,7 @@ function Board() {
       commitSnapshot(io, snapshot)
       setLogs(snapshot.logs)
       setGoals(snapshot.goals)
+      setVaccinations(snapshot.vaccinations)
       setMode(snapshot.mode)
       setWarning(snapshot.warning)
     })
@@ -63,6 +67,7 @@ function Board() {
         const document = parseBoardDocument(JSON.parse(event.newValue) as unknown)
         setLogs(document.logs)
         setGoals(document.goals)
+        setVaccinations(document.vaccinations)
       } catch {
         // Otra pestaña escribió algo que no es la pizarra.
       }
@@ -87,6 +92,10 @@ function Board() {
   }, [])
 
   useEffect(() => {
+    document.title = APP_TITLE
+  }, [])
+
+  useEffect(() => {
     if (mode !== 'shared') return
     const timer = window.setInterval(() => {
       if (document.hidden) return
@@ -105,6 +114,7 @@ function Board() {
       }
       setLogs(saved.logs)
       setGoals(saved.goals)
+      setVaccinations(saved.vaccinations)
       if (!saveCelebration(saved)) {
         setWarning(saved.warning)
         return
@@ -136,6 +146,22 @@ function Board() {
     await persist(result.logs, athleteId)
   }
 
+  async function onSaveVaccination(person: string, date: string) {
+    if (!logs) return
+    const next = setVaccination(vaccinations, person, date, new Date().toISOString())
+    io.writeVaccinations?.(next)
+    setVaccinations(next)
+    await persist(logs, null)
+  }
+
+  async function onClearVaccination(person: string) {
+    if (!logs) return
+    const next = clearVaccinations(vaccinations, person, new Date().toISOString())
+    io.writeVaccinations?.(next)
+    setVaccinations(next)
+    await persist(logs, null)
+  }
+
   const session = sessionId && logs ? athleteById(sessionId) : null
 
   return (
@@ -155,7 +181,8 @@ function Board() {
         />
       ) : (
         <main className="wrap">
-          <h1>Pepe vs Chule</h1>
+          <h1>{APP_TITLE}</h1>
+          <p className="app-kicker">{APP_SUBTITLE}</p>
           {warning ? (
             <p className="sync-warning" role="status">
               {warning}
@@ -174,6 +201,9 @@ function Board() {
                   onPlan={() => setSessionId(athlete.id)}
                   goal={goals[athlete.id]}
                   onGoal={(next) => void onGoal(athlete.id, next)}
+                  shots={athlete.id === 'martin' ? vaccinations.martin : undefined}
+                  onSaveVaccination={athlete.id === 'martin' ? (date) => void onSaveVaccination(athlete.id, date) : undefined}
+                  onClearVaccination={athlete.id === 'martin' ? () => void onClearVaccination(athlete.id) : undefined}
                 />
               ))}
             </div>

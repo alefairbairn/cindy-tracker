@@ -1,4 +1,5 @@
 import { parseBoardDocument, parseLogList, type BoardDocument, type DayLog, type Goals } from '../domain/logs.ts'
+import type { Vaccinations } from '../domain/vaccinations.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 import { readSupabaseBoard, readSupabaseConfig, writeSupabaseBoard } from './supabase.ts'
 import type { BoardIO } from './board.ts'
@@ -38,6 +39,14 @@ export function writeLocalGoals(goals: Goals, goalsUpdatedAt: string): void {
   writeLocalDocument({ goals, goalsUpdatedAt })
 }
 
+export function readLocalVaccinations(): Vaccinations {
+  return readLocalDocument().vaccinations
+}
+
+export function writeLocalVaccinations(vaccinations: Vaccinations): void {
+  writeLocalDocument({ vaccinations })
+}
+
 export function readSyncBase(): DayLog[] {
   try {
     const raw = localStorage.getItem(SYNC_BASE_KEY)
@@ -64,6 +73,8 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
     writeLocal: writeLocalLogs,
     readGoals: readLocalGoals,
     writeGoals: writeLocalGoals,
+    readVaccinations: readLocalVaccinations,
+    writeVaccinations: writeLocalVaccinations,
     readBase: readSyncBase,
     writeBase: writeSyncBase,
   }
@@ -116,6 +127,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
         logs: board.logs,
         goals: board.goals,
         goalsUpdatedAt: board.goalsUpdatedAt,
+        vaccinations: board.vaccinations,
       }),
     })
     if (!response.ok) throw new Error(`PUT ${response.status}`)

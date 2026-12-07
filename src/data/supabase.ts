@@ -78,6 +78,7 @@ function storedLogs(board: BoardDocument, revision: number) {
     goals: board.goals,
     goalsUpdatedAt: board.goalsUpdatedAt,
     revision,
+    vaccinations: board.vaccinations,
   }
 }
 

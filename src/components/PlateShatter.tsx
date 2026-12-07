@@ -62,6 +62,7 @@ const DUST: Array<[number, number]> = [
 const COLORS: Record<PlateTone, { outer: string; edge: string }> = {
   red: { outer: '#e10600', edge: '#ff6a6a' },
   blue: { outer: '#0b5bd3', edge: '#8cbcff' },
+  violet: { outer: '#9b59ff', edge: '#d7c2ff' },
 }
 
 function ShatterLayer({ tone }: { tone: PlateTone }) {

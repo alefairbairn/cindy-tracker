@@ -26,6 +26,11 @@ describe('diciembre 2026', () => {
       goal: 20,
       plate: 'blue',
     })
+    expect(ATHLETES.find((athlete) => athlete.id === 'martin')).toMatchObject({
+      name: 'Tincho',
+      goal: 5,
+      plate: 'violet',
+    })
   })
 
   it('acepta cualquier fecha real y cuenta desde 10 rondas', () => {
