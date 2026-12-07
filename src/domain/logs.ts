@@ -1,4 +1,12 @@
 import { isRealDate, type AthleteId } from './challenge.ts'
+import {
+  EMPTY_SHOUT_TIMES,
+  EMPTY_SHOUTS,
+  parseShoutMap,
+  parseShoutTimes,
+  type ShoutMap,
+  type ShoutTimes,
+} from './shouts.ts'
 
 export interface DayLog {
   athleteId: AthleteId
@@ -21,7 +29,11 @@ export interface BoardDocument {
   goalsUpdatedAt: string
   /** Número de la última escritura que este documento ya incluye. 0 si el jsonb todavía no lo trae. */
   revision: number
+  shouts: ShoutMap
+  shoutTimes: ShoutTimes
 }
+
+export type { ShoutMap, ShoutTimes }
 
 export type SaveDayError = 'date-out-of-range' | 'rounds-invalid' | 'date-taken'
 
@@ -85,7 +97,14 @@ function parseGoals(value: unknown): Goals {
 }
 
 function emptyDocument(logs: DayLog[] = []): BoardDocument {
-  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '', revision: 0 }
+  return {
+    logs,
+    goals: { ...DEFAULT_GOALS },
+    goalsUpdatedAt: '',
+    revision: 0,
+    shouts: { ...EMPTY_SHOUTS },
+    shoutTimes: { ...EMPTY_SHOUT_TIMES },
+  }
 }
 
 function parseRevision(value: unknown): number {
@@ -99,7 +118,14 @@ export function parseBoardDocument(value: unknown): BoardDocument {
   const record = payload as Record<string, unknown>
   const logs = parseLogList(record.logs ?? payload)
   const goalsUpdatedAt = typeof record.goalsUpdatedAt === 'string' ? record.goalsUpdatedAt : ''
-  return { logs, goals: parseGoals(record.goals), goalsUpdatedAt, revision: parseRevision(record.revision) }
+  return {
+    logs,
+    goals: parseGoals(record.goals),
+    goalsUpdatedAt,
+    revision: parseRevision(record.revision),
+    shouts: parseShoutMap(record.shouts),
+    shoutTimes: parseShoutTimes(record.shoutTimes),
+  }
 }
 
 function unwrapBoard(value: unknown): unknown {

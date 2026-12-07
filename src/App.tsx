@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ATHLETES, advanceToday, athleteById, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
-import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals } from './domain/logs.ts'
+import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals, type ShoutMap, type ShoutTimes } from './domain/logs.ts'
+import { assignShout } from './domain/shouts.ts'
 import { roundsForEdit } from './domain/stats.ts'
 import { commitSnapshot, loadBoard, saveBoard, saveCelebration } from './data/board.ts'
 import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
 import { AthleteColumn } from './components/AthleteColumn.tsx'
+import { ShoutRecorder } from './components/ShoutRecorder.tsx'
 import { PlateShatter } from './components/PlateShatter.tsx'
 import { SessionScreen } from './components/SessionScreen.tsx'
 
@@ -17,9 +19,14 @@ export default function App() {
 }
 
 function Board() {
-  const [io] = useState(() => createBrowserIO().io)
+  const [browser] = useState(() => createBrowserIO())
+  const { io, uploadShout } = browser
   const [logs, setLogs] = useState<DayLog[] | null>(null)
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS)
+  const [shouts, setShouts] = useState<ShoutMap>({})
+  const [shoutTimes, setShoutTimes] = useState<ShoutTimes>({})
+  const [recording, setRecording] = useState(false)
+  const [savingShout, setSavingShout] = useState(false)
   const [mode, setMode] = useState<'local' | 'shared'>('local')
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
@@ -34,6 +41,8 @@ function Board() {
     commitSnapshot(io, snapshot)
     setLogs(snapshot.logs)
     setGoals(snapshot.goals)
+    setShouts(snapshot.shouts)
+    setShoutTimes(snapshot.shoutTimes)
     setMode(snapshot.mode)
     setWarning(snapshot.warning)
   }, [io])
@@ -45,6 +54,8 @@ function Board() {
       commitSnapshot(io, snapshot)
       setLogs(snapshot.logs)
       setGoals(snapshot.goals)
+      setShouts(snapshot.shouts)
+      setShoutTimes(snapshot.shoutTimes)
       setMode(snapshot.mode)
       setWarning(snapshot.warning)
     })
@@ -63,6 +74,8 @@ function Board() {
         const document = parseBoardDocument(JSON.parse(event.newValue) as unknown)
         setLogs(document.logs)
         setGoals(document.goals)
+        setShouts(document.shouts)
+        setShoutTimes(document.shoutTimes)
       } catch {
         // Otra pestaña escribió algo que no es la pizarra.
       }
@@ -105,6 +118,8 @@ function Board() {
       }
       setLogs(saved.logs)
       setGoals(saved.goals)
+      setShouts(saved.shouts)
+      setShoutTimes(saved.shoutTimes)
       if (!saveCelebration(saved)) {
         setWarning(saved.warning)
         return
@@ -136,6 +151,46 @@ function Board() {
     await persist(result.logs, athleteId)
   }
 
+  async function onSaveShout(input: {
+    people: string[]
+    series: number
+    blob: Blob
+    contentType: string
+    ext: string
+  }) {
+    if (!logs) return
+    if (!uploadShout) {
+      setWarning('Para guardar el grito hace falta Supabase en este sitio.')
+      return
+    }
+    setSavingShout(true)
+    try {
+      const stamp = Date.now()
+      const updatedAt = new Date(stamp).toISOString()
+      let next = { shouts, shoutTimes }
+      for (const person of input.people) {
+        const url = await uploadShout({
+          person,
+          series: input.series,
+          blob: input.blob,
+          contentType: input.contentType,
+          ext: input.ext,
+          stamp,
+        })
+        next = assignShout(next.shouts, next.shoutTimes, [person], input.series, url, updatedAt)
+      }
+      io.writeShouts?.(next.shouts, next.shoutTimes)
+      setShouts(next.shouts)
+      setShoutTimes(next.shoutTimes)
+      await persist(logs, null)
+      setRecording(false)
+    } catch (error) {
+      setWarning(error instanceof Error ? error.message : 'No pude guardar el grito.')
+    } finally {
+      setSavingShout(false)
+    }
+  }
+
   const session = sessionId && logs ? athleteById(sessionId) : null
 
   return (
@@ -145,6 +200,7 @@ function Board() {
           athlete={session}
           today={today}
           initialRounds={roundsForEdit(logs ?? [], session.id, today)}
+          shouts={shouts}
           onCancel={() => setSessionId(null)}
           onFinish={(rounds) => {
             const date = todayISO()
@@ -160,6 +216,12 @@ function Board() {
             <p className="sync-warning" role="status">
               {warning}
             </p>
+          ) : null}
+          <button type="button" className="primary log-btn shout-open" onClick={() => setRecording((open) => !open)}>
+            Grabar grito
+          </button>
+          {recording ? (
+            <ShoutRecorder shouts={shouts} busy={savingShout} onClose={() => setRecording(false)} onSave={onSaveShout} />
           ) : null}
           {logs ? (
             <div className="panels">

@@ -94,7 +94,9 @@ Para probar en la computadora, las mismas dos variables van en `.env` (no se sub
 
 Al guardar, cada teléfono lee la pizarra remota, la mezcla con la suya y vuelve a escribir. Un día que solo cambió uno se respeta, incluso si lo borró. Si los dos editaron el mismo día, queda el `updatedAt` más nuevo. Con la pestaña abierta, se vuelve a leer cada 20 segundos. Si Supabase no responde, queda en este teléfono, se avisa en la pizarra y el próximo refresco lo reintenta.
 
-No hace falta cambiar la tabla. Las metas y un `revision` viven dentro del mismo `logs` jsonb. Un array viejo sigue leyéndose (`revision` 0). La escritura es un `PATCH` condicional: solo pega si `logs->>revision` sigue siendo el que se leyó. Si el otro teléfono escribió en el medio, se vuelve a leer y se mezcla. No hay columna nueva.
+Los gritos grabados van al bucket `shouts`. El SQL está en `supabase/shouts.sql`: Alejandro lo corre una vez en el SQL editor. No cambia la tabla `cindy_board`.
+
+No hace falta cambiar la tabla. Las metas, los gritos y un `revision` viven dentro del mismo `logs` jsonb. Un array viejo sigue leyéndose (`revision` 0). La escritura es un `PATCH` condicional: solo pega si `logs->>revision` sigue siendo el que se leyó. Si el otro teléfono escribió en el medio, se vuelve a leer y se mezcla. No hay columna nueva.
 
 ```json
 {

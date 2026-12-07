@@ -1,4 +1,5 @@
 import { parseLogList, type BoardDocument, type DayLog } from '../domain/logs.ts'
+import { shoutObjectPath, shoutPublicUrl } from './shoutStorage.ts'
 import { RevisionConflict } from './board.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 
@@ -78,6 +79,8 @@ function storedLogs(board: BoardDocument, revision: number) {
     goals: board.goals,
     goalsUpdatedAt: board.goalsUpdatedAt,
     revision,
+    shouts: board.shouts,
+    shoutTimes: board.shoutTimes,
   }
 }
 
@@ -120,4 +123,32 @@ export async function writeSupabaseBoard(
   })
   const created = await representation(inserted)
   if (created.length === 0) throw new RevisionConflict()
+}
+
+export const SHOUT_MAX_BYTES = 5 * 1024 * 1024
+
+export async function uploadShoutObject(
+  config: SupabaseConfig,
+  person: string,
+  series: number,
+  body: Blob,
+  contentType: string,
+  ext: string,
+  stamp: number,
+): Promise<string> {
+  if (body.size > SHOUT_MAX_BYTES) throw new Error('El grito pesa más de 5 MB.')
+  const objectPath = shoutObjectPath(person, series, stamp, ext)
+  const encoded = objectPath.split('/').map(encodeURIComponent).join('/')
+  const endpoint = new URL(`/storage/v1/object/shouts/${encoded}`, config.url)
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: headers(config.anonKey, {
+      'Content-Type': contentType,
+      'x-upsert': 'true',
+    }),
+    body,
+  })
+  if (!response.ok) throw new Error(`No pude subir el grito (${response.status}).`)
+  return shoutPublicUrl(config.url, objectPath)
 }

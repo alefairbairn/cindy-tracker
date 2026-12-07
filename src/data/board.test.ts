@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { commitSnapshot, loadBoard, RevisionConflict, saveBoard, saveCelebration, type BoardIO } from './board.ts'
-import { DEFAULT_GOALS } from '../domain/logs.ts'
+import { DEFAULT_GOALS, type ShoutMap, type ShoutTimes } from '../domain/logs.ts'
 import type { DayLog } from '../domain/logs.ts'
 
 const eloy: DayLog = {
@@ -65,6 +65,8 @@ describe('capa de datos', () => {
       mode: 'local',
       warning: null,
       revision: 0,
+      shouts: {},
+      shoutTimes: {},
     })
     const saved = await saveBoard(env.io, [eloy, alejandroNewer])
     expect(saved).toMatchObject({ ok: true, warning: null, logs: [eloy, alejandroNewer] })
@@ -284,5 +286,28 @@ describe('capa de datos', () => {
     expect(right.warning).toBeNull()
     expect(store.logs).toEqual([alejandroNewer, eloy])
     expect(store.revision).toBe(2)
+  })
+
+  it('guarda el grito sin borrar los días ni la meta', async () => {
+    const env = setup({ local: [eloy], remote: [eloy] })
+    let book: { shouts: ShoutMap; shoutTimes: ShoutTimes } = {
+      shouts: { eloy: { '2': 'https://cdn.example/eloy.webm' } },
+      shoutTimes: { eloy: { '2': '2026-12-07T15:00:00.000Z' } },
+    }
+    let sent: { shouts?: unknown; logs?: DayLog[] } = {}
+    env.io.readBase = () => [eloy]
+    env.io.readShouts = () => book
+    env.io.writeShouts = (shouts, shoutTimes) => {
+      book = { shouts, shoutTimes }
+    }
+    env.io.writeRemote = async (board) => {
+      sent = { shouts: board.shouts, logs: board.logs }
+    }
+    const saved = await saveBoard(env.io, [eloy])
+    expect(saved.logs).toEqual([eloy])
+    expect(saved.goals).toEqual(DEFAULT_GOALS)
+    expect(saved.shouts.eloy['2']).toBe('https://cdn.example/eloy.webm')
+    expect(sent.logs).toEqual([eloy])
+    expect(sent.shouts).toEqual(saved.shouts)
   })
 })

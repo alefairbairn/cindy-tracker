@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { playShout, unlockShout } from '../audio/shout.ts'
+import { playUrl, SEGUNDITA_SRC, unlockShout, unlockUrls } from '../audio/shout.ts'
 import type { Athlete } from '../domain/challenge.ts'
+import { shoutForSeries, type ShoutMap } from '../domain/shouts.ts'
 import {
   COUNTDOWN_BEEP,
   cuesBetween,
@@ -77,12 +78,14 @@ export function SessionScreen({
   athlete,
   today,
   initialRounds,
+  shouts,
   onCancel,
   onFinish,
 }: {
   athlete: Athlete
   today: string
   initialRounds: number
+  shouts: ShoutMap
   onCancel: () => void
   onFinish: (rounds: number) => void
 }) {
@@ -91,12 +94,16 @@ export function SessionScreen({
   const [ready, setReady] = useState<number | null>(null)
   const modeRef = useRef(mode)
   const finishRef = useRef(onFinish)
+  const shoutsRef = useRef(shouts)
+  const athleteIdRef = useRef(athlete.id)
   const timerStartedAt = mode.kind === 'timer' ? mode.startedAt : 0
   const readyStartedAt = mode.kind === 'ready' ? mode.startedAt : 0
 
   useEffect(() => {
     modeRef.current = mode
     finishRef.current = onFinish
+    shoutsRef.current = shouts
+    athleteIdRef.current = athlete.id
   })
 
   useEffect(() => {
@@ -163,7 +170,10 @@ export function SessionScreen({
         for (const item of cuesBetween(current.rounds, announced.current, next.elapsedMs)) {
           if (item.kind === 'tick') tone(COUNTDOWN_BEEP.hz, COUNTDOWN_BEEP.ms / 1000)
           else if (item.kind === 'series') tone(SERIES_BEEP.hz, SERIES_BEEP.ms / 1000)
-          else playShout()
+          else {
+            const url = shoutForSeries(shoutsRef.current, athleteIdRef.current, item.series, SEGUNDITA_SRC)
+            if (url) playUrl(url)
+          }
         }
         announced.current = next.elapsedMs
       }
@@ -218,6 +228,7 @@ export function SessionScreen({
             className="primary confirm"
             onClick={() => {
               unlockShout()
+              unlockUrls(Object.values(shouts[athlete.id] ?? {}))
               setMode({ kind: 'ready', rounds: mode.rounds, startedAt: Date.now() })
             }}
           >

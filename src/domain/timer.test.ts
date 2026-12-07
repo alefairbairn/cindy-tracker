@@ -68,21 +68,21 @@ describe('timer de 20 minutos', () => {
     expect(roundsAfterSession('finished', 8)).toBe(8)
   })
 
-  it('avisa 3-2-1 y el arranque desde la serie 2, y el grito solo en la segunda', () => {
+  it('avisa 3-2-1 desde la serie 2 y deja un lugar para el grito en cada arranque', () => {
     expect(COUNTDOWN_BEEP).toEqual({ hz: 880, ms: 150 })
     expect(SERIES_BEEP).toEqual({ hz: 1320, ms: 500 })
     const start = intervalMs(12)
     const opening = cuesBetween(12, -1, start)
-    expect(opening.map((cue) => cue.kind)).toEqual(['tick', 'tick', 'tick', 'series', 'segundita'])
-    expect(opening.map((cue) => cue.at)).toEqual([start - 3000, start - 2000, start - 1000, start, start])
+    expect(opening.map((cue) => cue.kind)).toEqual(['shout', 'tick', 'tick', 'tick', 'series', 'shout'])
+    expect(opening.map((cue) => cue.at)).toEqual([0, start - 3000, start - 2000, start - 1000, start, start])
     const third = start * 2
     const next = cuesBetween(12, start, third)
-    expect(next.map((cue) => cue.kind)).toEqual(['tick', 'tick', 'tick', 'series'])
-    expect(next.some((cue) => cue.kind === 'segundita')).toBe(false)
-    expect(cuesBetween(12, -1, 2_999)).toEqual([])
-    expect(workoutCues(1)).toEqual([])
-    const once = workoutCues(12).filter((cue) => cue.kind === 'segundita')
-    expect(once).toEqual([{ at: start, kind: 'segundita' }])
+    expect(next.map((cue) => cue.kind)).toEqual(['tick', 'tick', 'tick', 'series', 'shout'])
+    expect(cuesBetween(12, -1, 2_999)).toEqual([{ at: 0, kind: 'shout', series: 1 }])
+    expect(workoutCues(1)).toEqual([{ at: 0, kind: 'shout', series: 1 }])
+    const shouts = workoutCues(12).filter((cue) => cue.kind === 'shout')
+    expect(shouts).toHaveLength(12)
+    expect(shouts[1]).toEqual({ at: start, kind: 'shout', series: 2 })
   })
 })
 

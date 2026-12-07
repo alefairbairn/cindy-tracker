@@ -67,6 +67,46 @@ h2 {
   text-align: center;
 }
 
+.shout-open { max-width: 18rem; margin: 1.2rem auto 0; display: block; }
+
+.shout-sheet {
+  margin-top: 1rem;
+  padding: 0.8rem;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+}
+
+.shout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.shout-head h2 { font-size: clamp(1.6rem, 7vw, 2.2rem); }
+
+.shout-clock { margin: 0.4rem 0 0.6rem; }
+
+.shout-label {
+  margin-top: 0.8rem;
+  text-align: center;
+  font-size: 1.35rem;
+}
+
+.shout-check {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  font-size: 1.45rem;
+}
+
+.shout-check input { width: 1.3rem; height: 1.3rem; }
+
+.shout-saved { display: grid; gap: 0.4rem; margin-top: 0.4rem; }
+
+.shout-saved .clear { width: 100%; }
+
 .sync-warning {
   margin: 1.4rem auto 0;
   max-width: 28rem;

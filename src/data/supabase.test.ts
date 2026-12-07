@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { shoutObjectPath, shoutPublicUrl } from './shoutStorage.ts'
 import { parseSupabaseBody, readSupabaseConfig, revisionFilter } from './supabase.ts'
 
 const eloy = {
@@ -32,6 +33,13 @@ describe('supabase', () => {
     expect(result.warning).toBeNull()
     expect(result.config?.url).toBe('https://example.supabase.co/')
     expect(result.config?.anonKey).toBe('test-anon-key')
+  })
+
+  it('arma la ruta pública del grito dentro del bucket', () => {
+    expect(shoutObjectPath('eloy', 2, 10, 'webm')).toBe('eloy/serie-2-10.webm')
+    expect(shoutPublicUrl('https://example.supabase.co/', 'eloy/serie-2-10.webm')).toBe(
+      'https://example.supabase.co/storage/v1/object/public/shouts/eloy/serie-2-10.webm',
+    )
   })
 
   it('filtra la revisión adentro del jsonb, también si todavía no existe', () => {

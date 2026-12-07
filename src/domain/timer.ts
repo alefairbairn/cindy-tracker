@@ -61,18 +61,20 @@ export function roundsAfterSession(outcome: 'finished' | 'cancelled', count: num
 export type WorkoutCue =
   | { at: number; kind: 'tick' }
   | { at: number; kind: 'series'; series: number }
-  | { at: number; kind: 'segundita' }
+  | { at: number; kind: 'shout'; series: number }
 
 export function workoutCues(count: number): WorkoutCue[] {
   const interval = intervalMs(count)
   const cues: WorkoutCue[] = []
-  for (let series = 2; series <= count; series += 1) {
+  for (let series = 1; series <= count; series += 1) {
     const start = (series - 1) * interval
-    if (start - 3000 >= 0) cues.push({ at: start - 3000, kind: 'tick' })
-    if (start - 2000 >= 0) cues.push({ at: start - 2000, kind: 'tick' })
-    if (start - 1000 >= 0) cues.push({ at: start - 1000, kind: 'tick' })
-    cues.push({ at: start, kind: 'series', series })
-    if (series === 2) cues.push({ at: start, kind: 'segundita' })
+    if (series >= 2) {
+      if (start - 3000 >= 0) cues.push({ at: start - 3000, kind: 'tick' })
+      if (start - 2000 >= 0) cues.push({ at: start - 2000, kind: 'tick' })
+      if (start - 1000 >= 0) cues.push({ at: start - 1000, kind: 'tick' })
+      cues.push({ at: start, kind: 'series', series })
+    }
+    cues.push({ at: start, kind: 'shout', series })
   }
   return cues
 }
