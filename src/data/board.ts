@@ -145,10 +145,13 @@ function sameRemote(board: BoardDocument, remote: BoardDocument): boolean {
 /**
  * Lee, mezcla y escribe con reintentos. No toca la base local: eso lo hace
  * quien ya aplicó el resultado a la pantalla, o saveBoard cuando la escritura salió.
+ * `readLocal` se llama después de cada respuesta: una carga lenta no puede
+ * seguir mirando la copia de antes de que otra carga actualizara la base.
  */
-async function mergeAndWrite(io: BoardIO, local: DayLog[]): Promise<BoardDocument> {
+async function mergeAndWrite(io: BoardIO, readLocal: () => DayLog[]): Promise<BoardDocument> {
   for (let attempt = 0; attempt < WRITE_ATTEMPTS; attempt++) {
     const remoteBody = await io.readRemote!()
+    const local = readLocal()
     const remote = parseBoardDocument(remoteBody)
     const merged = { ...synced(io, local, remoteBody), revision: remote.revision }
     if (sameRemote(merged, remote)) return merged
@@ -170,11 +173,23 @@ export async function loadBoard(io: BoardIO): Promise<BoardSnapshot> {
   }
 
   try {
-    const merged = await mergeAndWrite(io, local)
+    const merged = await mergeAndWrite(io, () => io.readLocal())
     return { ...merged, mode: 'shared', warning: null }
   } catch {
-    return { ...emptyResult(io, local, goals), mode: 'shared', warning: OFFLINE }
+    return { ...emptyResult(io, io.readLocal(), localGoals(io)), mode: 'shared', warning: OFFLINE }
   }
+}
+
+/** Una carga vieja no pisa un guardado o una carga más nueva, ni una revisión que ya vimos. */
+export function shouldApplyRemoteSnapshot(input: {
+  ticket: number
+  epoch: number
+  saving: boolean
+  seenRevision: number
+  nextRevision: number
+}): boolean {
+  if (input.ticket !== input.epoch || input.saving) return false
+  return input.nextRevision >= input.seenRevision
 }
 
 /** Recién acá la base queda alineada con lo que la pantalla va a mostrar. */
@@ -198,7 +213,7 @@ export async function saveBoard(io: BoardIO, logs: DayLog[]): Promise<SaveResult
   }
 
   try {
-    const merged = await mergeAndWrite(io, logs)
+    const merged = await mergeAndWrite(io, () => logs)
     const remembered = remember(io, merged)
     return {
       ok: true,

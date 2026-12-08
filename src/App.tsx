@@ -3,7 +3,7 @@ import { APP_SUBTITLE, APP_TITLE, ATHLETES, advanceToday, athleteById, TODAY_ROL
 import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals } from './domain/logs.ts'
 import { clearVaccinations, setVaccination, type Vaccinations } from './domain/vaccinations.ts'
 import { roundsForEdit } from './domain/stats.ts'
-import { commitSnapshot, loadBoard, saveBoard, saveCelebration } from './data/board.ts'
+import { commitSnapshot, loadBoard, saveBoard, saveCelebration, shouldApplyRemoteSnapshot, type BoardSnapshot } from './data/board.ts'
 import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
 import { AthleteColumn } from './components/AthleteColumn.tsx'
 import { PlateShatter } from './components/PlateShatter.tsx'
@@ -28,34 +28,51 @@ function Board() {
   const [warning, setWarning] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<AthleteId | null>(null)
   const saving = useRef(false)
+  const syncEpoch = useRef(0)
+  const seenRevision = useRef(0)
 
-  const refreshFromStore = useCallback(async () => {
-    if (saving.current) return
-    const snapshot = await loadBoard(io)
-    if (saving.current) return
-    commitSnapshot(io, snapshot)
-    setLogs(snapshot.logs)
-    setGoals(snapshot.goals)
-    setVaccinations(snapshot.vaccinations)
-    setMode(snapshot.mode)
-    setWarning(snapshot.warning)
-  }, [io])
-
-  useEffect(() => {
-    let active = true
-    void loadBoard(io).then((snapshot) => {
-      if (!active || saving.current) return
+  const applyLoaded = useCallback(
+    (ticket: number, snapshot: BoardSnapshot) => {
+      if (
+        !shouldApplyRemoteSnapshot({
+          ticket,
+          epoch: syncEpoch.current,
+          saving: saving.current,
+          seenRevision: seenRevision.current,
+          nextRevision: snapshot.revision,
+        })
+      ) {
+        return
+      }
+      seenRevision.current = snapshot.revision
       commitSnapshot(io, snapshot)
       setLogs(snapshot.logs)
       setGoals(snapshot.goals)
       setVaccinations(snapshot.vaccinations)
       setMode(snapshot.mode)
       setWarning(snapshot.warning)
+    },
+    [io],
+  )
+
+  const refreshFromStore = useCallback(async () => {
+    if (saving.current) return
+    const ticket = ++syncEpoch.current
+    const snapshot = await loadBoard(io)
+    applyLoaded(ticket, snapshot)
+  }, [applyLoaded, io])
+
+  useEffect(() => {
+    let active = true
+    const ticket = ++syncEpoch.current
+    void loadBoard(io).then((snapshot) => {
+      if (!active) return
+      applyLoaded(ticket, snapshot)
     })
     return () => {
       active = false
     }
-  }, [io])
+  }, [applyLoaded, io])
 
   useEffect(() => {
     function syncToday() {
@@ -105,13 +122,16 @@ function Board() {
   }, [mode, refreshFromStore])
 
   async function persist(nextLogs: DayLog[], celebrate: AthleteId | null) {
+    const ticket = ++syncEpoch.current
     saving.current = true
     try {
       const saved = await saveBoard(io, nextLogs)
+      if (ticket !== syncEpoch.current) return
       if (!saved.ok) {
         setWarning(saved.warning)
         return
       }
+      if (saved.revision > seenRevision.current) seenRevision.current = saved.revision
       setLogs(saved.logs)
       setGoals(saved.goals)
       setVaccinations(saved.vaccinations)
