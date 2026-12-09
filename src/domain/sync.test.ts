@@ -1,61 +1,84 @@
 import { describe, expect, it } from 'vitest'
-import { mergeSyncedBoard } from './sync.ts'
-import type { DayLog } from './logs.ts'
+import { applyPendingDocument, applyPendingLogs, type DayChange } from './sync.ts'
 
-function day(
-  athleteId: DayLog['athleteId'],
-  date: string,
-  rounds: number,
-  updatedAt: string,
-): DayLog {
-  return { athleteId, date, rounds, updatedAt }
+const stranger = {
+  athleteId: 'stranger',
+  date: '2026-12-08',
+  rounds: 4,
+  updatedAt: '2026-12-08T22:05:22.434Z',
+  note: 'no tocar',
 }
 
-const eloy = day('eloy', '2026-12-02', 10, '2026-12-02T10:00:00.000Z')
-const ale = day('alejandro', '2026-12-03', 12, '2026-12-03T10:00:00.000Z')
+const chule = {
+  athleteId: 'alejandro',
+  date: '2026-12-08',
+  rounds: 11,
+  updatedAt: '2026-12-08T22:37:45.437Z',
+}
 
-describe('mergeSyncedBoard', () => {
-  it('une días distintos que cargó cada teléfono', () => {
-    expect(mergeSyncedBoard([], [eloy], [ale])).toEqual([ale, eloy])
+const eloy = {
+  athleteId: 'eloy',
+  date: '2026-12-07',
+  rounds: 13,
+  updatedAt: '2026-12-08T00:00:25.586Z',
+}
+
+function mine(date: string, updatedAt: string, rounds = 12): DayChange {
+  return { athleteId: 'eloy', date, rounds, updatedAt }
+}
+
+describe('applyPendingLogs', () => {
+  it('un cliente atrasado que guarda un día no borra los otros ni atletas desconocidos', () => {
+    const server = [stranger, chule, eloy]
+    const next = applyPendingLogs(server, [mine('2026-12-09', '2026-12-09T14:57:44.000Z')])
+    expect(next[0]).toBe(stranger)
+    expect(next[1]).toBe(chule)
+    expect(next[2]).toBe(eloy)
+    expect(next).toHaveLength(4)
+    expect(next[3]).toMatchObject({ athleteId: 'eloy', date: '2026-12-09', rounds: 12 })
   })
 
-  it('deja el updatedAt más nuevo si los dos editaron el mismo día', () => {
-    const local = { ...eloy, rounds: 18, updatedAt: '2026-12-02T18:00:00.000Z' }
-    const remote = { ...eloy, rounds: 14, updatedAt: '2026-12-02T15:00:00.000Z' }
-    expect(mergeSyncedBoard([eloy], [local], [remote])).toEqual([local])
-    expect(mergeSyncedBoard([eloy], [remote], [local])).toEqual([local])
-  })
-
-  it('si el timestamp empata, queda la copia remota', () => {
-    const local = { ...eloy, rounds: 11, updatedAt: eloy.updatedAt }
-    const remote = { ...eloy, rounds: 16, updatedAt: eloy.updatedAt }
-    expect(mergeSyncedBoard([], [local], [remote])).toEqual([remote])
-  })
-
-  it('propaga un borrado local si el otro no tocó ese día', () => {
-    expect(mergeSyncedBoard([eloy, ale], [ale], [eloy, ale])).toEqual([ale])
-  })
-
-  it('propaga un borrado remoto si este teléfono no tocó ese día', () => {
-    expect(mergeSyncedBoard([eloy, ale], [eloy, ale], [ale])).toEqual([ale])
-  })
-
-  it('si uno borró y el otro editó después, queda la edición', () => {
-    const edited = { ...eloy, rounds: 20, updatedAt: '2026-12-02T19:00:00.000Z' }
-    expect(mergeSyncedBoard([eloy], [], [edited])).toEqual([edited])
-    expect(mergeSyncedBoard([eloy], [edited], [])).toEqual([edited])
-  })
-
-  it('una lápida más nueva gana aunque el otro teléfono no tenga base', () => {
-    const tombstone = {
-      ...eloy,
+  it('una lápida más nueva borra solo su clave', () => {
+    const tombstone: DayChange = {
+      athleteId: 'alejandro',
+      date: '2026-12-08',
       rounds: 0,
+      updatedAt: '2026-12-09T15:00:00.000Z',
       deleted: true,
-      updatedAt: '2026-12-02T20:00:00.000Z',
     }
-    expect(mergeSyncedBoard([], [tombstone], [eloy])).toEqual([tombstone])
-    expect(mergeSyncedBoard([], [eloy], [tombstone])).toEqual([tombstone])
-    const dropped = mergeSyncedBoard([], [eloy], [])
-    expect(dropped).toEqual([eloy])
+    const next = applyPendingLogs([stranger, chule, eloy], [tombstone])
+    expect(next[0]).toBe(stranger)
+    expect(next[2]).toBe(eloy)
+    expect(next[1]).toEqual({
+      athleteId: 'alejandro',
+      date: '2026-12-08',
+      rounds: 0,
+      updatedAt: '2026-12-09T15:00:00.000Z',
+      deleted: true,
+    })
+  })
+
+  it('un updatedAt viejo no pisa la entrada del servidor', () => {
+    const stale: DayChange = { ...mine('2026-12-07', '2026-12-07T00:00:00.000Z', 9) }
+    const next = applyPendingLogs([eloy, chule], [stale])
+    expect(next[0]).toBe(eloy)
+    expect(next[1]).toBe(chule)
+  })
+})
+
+describe('applyPendingDocument', () => {
+  it('dos clientes en días distintos se quedan con los dos', () => {
+    const row = [{ id: 'board', logs: { logs: [chule], goals: { eloy: 25 }, revision: 55, goalsUpdatedAt: '2026-12-04T00:00:00.000Z', vaccinations: {} } }]
+    const first = applyPendingDocument(row, { logs: [mine('2026-12-09', '2026-12-09T14:57:44.000Z')], goals: [], vaccinations: [] })
+    const second = applyPendingDocument(
+      { ...first.document, revision: 56 },
+      { logs: [{ athleteId: 'martin', date: '2026-12-08', rounds: 4, updatedAt: '2026-12-08T22:05:22.434Z' }], goals: [], vaccinations: [] },
+    )
+    expect(second.document.logs).toEqual([
+      chule,
+      mine('2026-12-09', '2026-12-09T14:57:44.000Z'),
+      { athleteId: 'martin', date: '2026-12-08', rounds: 4, updatedAt: '2026-12-08T22:05:22.434Z' },
+    ])
+    expect(second.document.goals).toEqual({ eloy: 25 })
   })
 })

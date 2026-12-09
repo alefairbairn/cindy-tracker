@@ -1,4 +1,4 @@
-import { parseLogList, type BoardDocument, type DayLog } from '../domain/logs.ts'
+import { parseLogList, type DayLog } from '../domain/logs.ts'
 import { RevisionConflict } from './board.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 
@@ -72,16 +72,6 @@ export function revisionFilter(expectedRevision: number): string {
   return `logs->>revision=eq.${expectedRevision}`
 }
 
-function storedLogs(board: BoardDocument, revision: number) {
-  return {
-    logs: board.logs,
-    goals: board.goals,
-    goalsUpdatedAt: board.goalsUpdatedAt,
-    revision,
-    vaccinations: board.vaccinations,
-  }
-}
-
 async function representation(response: Response): Promise<unknown[]> {
   if (!response.ok) throw new Error(`${response.status}`)
   if (response.status === 204) return []
@@ -93,7 +83,7 @@ async function representation(response: Response): Promise<unknown[]> {
 
 export async function writeSupabaseBoard(
   config: SupabaseConfig,
-  board: BoardDocument,
+  document: Record<string, unknown>,
   expectedRevision: number,
 ): Promise<void> {
   const nextRevision = expectedRevision + 1
@@ -104,7 +94,7 @@ export async function writeSupabaseBoard(
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
     }),
-    body: JSON.stringify({ logs: storedLogs(board, nextRevision) }),
+    body: JSON.stringify({ logs: { ...document, revision: nextRevision } }),
   })
   const updated = await representation(patched)
   if (updated.length > 0) return
@@ -117,7 +107,7 @@ export async function writeSupabaseBoard(
       'Content-Type': 'application/json',
       Prefer: 'resolution=ignore-duplicates,return=representation',
     }),
-    body: JSON.stringify({ id: SUPABASE_ROW_ID, logs: storedLogs(board, nextRevision) }),
+    body: JSON.stringify({ id: SUPABASE_ROW_ID, logs: { ...document, revision: nextRevision } }),
   })
   const created = await representation(inserted)
   if (created.length === 0) throw new RevisionConflict()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commitSnapshot, loadBoard, shouldApplyRemoteSnapshot, type BoardIO } from './board.ts'
 import { monthGrid, todayISO } from '../domain/challenge.ts'
-import { parseBoardDocument, saveDay, type BoardDocument, type DayLog } from '../domain/logs.ts'
+import { parseBoardDocument, saveDay, type DayLog } from '../domain/logs.ts'
 import { countedDates } from '../domain/stats.ts'
 
 const OLD_LOGS = [
@@ -49,7 +49,7 @@ function paint(logs: DayLog[], now: Date) {
 function phone(localDocument: unknown, base: DayLog[]) {
   let stored = localDocument
   let syncBase = base
-  const writes: BoardDocument[] = []
+  const writes: Record<string, unknown>[] = []
   const io: BoardIO = {
     readLocal: () => parseBoardDocument(stored).logs,
     writeLocal: (logs) => {

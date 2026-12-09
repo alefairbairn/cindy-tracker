@@ -3,9 +3,11 @@ import type { Vaccinations } from '../domain/vaccinations.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
 import { readSupabaseBoard, readSupabaseConfig, writeSupabaseBoard } from './supabase.ts'
 import type { BoardIO } from './board.ts'
+import { emptyPending, type PendingChanges } from '../domain/sync.ts'
 
 export const LOG_STORAGE_KEY = 'cindy-tracker.logs.v1'
 export const SYNC_BASE_KEY = 'cindy-tracker.sync-base.v1'
+export const PENDING_KEY = 'cindy-tracker.pending.v1'
 
 function readLocalDocument(): BoardDocument {
   try {
@@ -61,6 +63,25 @@ export function writeSyncBase(logs: DayLog[]): void {
   localStorage.setItem(SYNC_BASE_KEY, JSON.stringify({ logs }))
 }
 
+export function readPendingChanges(): PendingChanges {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY)
+    if (!raw) return emptyPending()
+    const parsed = JSON.parse(raw) as Partial<PendingChanges>
+    return {
+      logs: Array.isArray(parsed.logs) ? parsed.logs : [],
+      goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+      vaccinations: Array.isArray(parsed.vaccinations) ? parsed.vaccinations : [],
+    }
+  } catch {
+    return emptyPending()
+  }
+}
+
+export function writePendingChanges(pending: PendingChanges): void {
+  localStorage.setItem(PENDING_KEY, JSON.stringify(pending))
+}
+
 /**
  * Sin variables de sync, el tablero vive en localStorage de este navegador.
  * Con Supabase, lee y escribe la fila `cindy_board` / `board`.
@@ -77,6 +98,8 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
     writeVaccinations: writeLocalVaccinations,
     readBase: readSyncBase,
     writeBase: writeSyncBase,
+    readPending: readPendingChanges,
+    writePending: writePendingChanges,
   }
 
   const supabase = readSupabaseConfig({
@@ -87,7 +110,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
   if (supabase.config) {
     const config = supabase.config
     io.readRemote = () => readSupabaseBoard(config)
-    io.writeRemote = (board, expectedRevision) => writeSupabaseBoard(config, board, expectedRevision)
+    io.writeRemote = (document, expectedRevision) => writeSupabaseBoard(config, document, expectedRevision)
     return { io, configWarning: null }
   }
 
@@ -115,7 +138,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
     return (await response.json()) as unknown
   }
 
-  io.writeRemote = async (board) => {
+  io.writeRemote = async (document) => {
     const response = await fetch(url, {
       method: 'PUT',
       cache: 'no-store',
@@ -123,12 +146,7 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        logs: board.logs,
-        goals: board.goals,
-        goalsUpdatedAt: board.goalsUpdatedAt,
-        vaccinations: board.vaccinations,
-      }),
+      body: JSON.stringify(document),
     })
     if (!response.ok) throw new Error(`PUT ${response.status}`)
   }
