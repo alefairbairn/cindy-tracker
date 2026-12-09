@@ -44,8 +44,14 @@ export function isDecember2026(iso: string): boolean {
   return isRealDate(iso) && iso >= CHALLENGE_START && iso <= CHALLENGE_END
 }
 
-export function countsAsDone(rounds: number): boolean {
-  return Number.isInteger(rounds) && rounds >= MIN_COUNTED_ROUNDS
+const COUNTED_MINIMUM: Record<AthleteId, number> = {
+  eloy: MIN_COUNTED_ROUNDS,
+  alejandro: MIN_COUNTED_ROUNDS,
+  martin: 1,
+}
+
+export function countsAsDone(athleteId: AthleteId, rounds: number): boolean {
+  return Number.isInteger(rounds) && rounds >= COUNTED_MINIMUM[athleteId]
 }
 
 export function calendarISO(date: Date): string {

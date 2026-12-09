@@ -326,6 +326,12 @@ h2 {
 .session .step-value { font-size: clamp(5rem, 28vw, 8rem); }
 .session .step { min-height: 76px; font-size: 3rem; }
 
+.session .step.back {
+  grid-column: 1 / -1;
+  font-family: var(--font-chalk);
+  font-size: 1.7rem;
+}
+
 .timer { text-align: center; }
 .series, .countdown {
   font-family: var(--font-num);

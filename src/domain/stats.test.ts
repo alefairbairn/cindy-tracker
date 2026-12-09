@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { monthGrid } from './challenge.ts'
 import {
   athleteStats,
   chalkComment,
@@ -121,6 +122,16 @@ describe('porcentaje y rachas', () => {
     expect(monthHighlights([], 'eloy', '2026-12')).toEqual({ record: null, last: null })
     expect(monthHighlights([log({ athleteId: 'eloy', date: '2026-12-02', rounds: 8 })], 'eloy', '2026-12')).toEqual({
       record: { date: '2026-12-02', rounds: 8 },
+      last: null,
+    })
+    const tincho = [log({ athleteId: 'martin', date: '2026-12-08', rounds: 4 })]
+    const tinchoCounted = countedDates(tincho, 'martin', '2026-12')
+    expect([...tinchoCounted]).toEqual(['2026-12-08'])
+    expect(tinchoCounted.size).toBe(1)
+    expect(monthGrid('2026-12-08', tinchoCounted).find((cell) => cell?.date === '2026-12-08')?.mark).toBe('done')
+    expect([...countedDates([log({ athleteId: 'eloy', date: '2026-12-08', rounds: 4 })], 'eloy', '2026-12')]).toEqual([])
+    expect(monthHighlights(tincho, 'martin', '2026-12')).toEqual({
+      record: { date: '2026-12-08', rounds: 4 },
       last: null,
     })
     const tie = [

@@ -3,6 +3,7 @@ import {
   countsAsDone,
   goalOf,
   isRealDate,
+  MIN_COUNTED_ROUNDS,
   type AthleteId,
 } from './challenge.ts'
 import type { DayLog } from './logs.ts'
@@ -53,7 +54,7 @@ export function monthHighlights(
     }
   }
   const done = days
-    .filter((log) => countsAsDone(log.rounds))
+    .filter((log) => Number.isInteger(log.rounds) && log.rounds >= MIN_COUNTED_ROUNDS)
     .sort((a, b) => (a.date < b.date ? 1 : -1))
   const latest = done[0]
   return {
@@ -65,7 +66,7 @@ export function monthHighlights(
 export function countedDates(logs: DayLog[], athleteId: AthleteId, month: string): Set<string> {
   const dates = new Set<string>()
   for (const log of indexByDay(logs, athleteId, month).values()) {
-    if (countsAsDone(log.rounds)) dates.add(log.date)
+    if (countsAsDone(athleteId, log.rounds)) dates.add(log.date)
   }
   return dates
 }
@@ -158,7 +159,7 @@ export function athleteStats(logs: DayLog[], athleteId: AthleteId, today: string
   const map = indexByDay(logs, athleteId, month)
   const dates = countedDates(logs, athleteId, month)
   const history = [...map.values()]
-    .filter((log) => countsAsDone(log.rounds))
+    .filter((log) => countsAsDone(athleteId, log.rounds))
     .sort((a, b) => b.date.localeCompare(a.date))
   let totalRounds = 0
   let bestRounds = 0
@@ -181,8 +182,8 @@ export function athleteStats(logs: DayLog[], athleteId: AthleteId, today: string
 }
 
 export function chalkComment(logs: DayLog[]): string {
-  const eloy = [...indexByDay(logs, 'eloy').values()].filter((log) => countsAsDone(log.rounds)).length
-  const alejandro = [...indexByDay(logs, 'alejandro').values()].filter((log) => countsAsDone(log.rounds)).length
+  const eloy = [...indexByDay(logs, 'eloy').values()].filter((log) => countsAsDone('eloy', log.rounds)).length
+  const alejandro = [...indexByDay(logs, 'alejandro').values()].filter((log) => countsAsDone('alejandro', log.rounds)).length
   const eloyGoal = goalOf('eloy')
   const alejandroGoal = goalOf('alejandro')
 

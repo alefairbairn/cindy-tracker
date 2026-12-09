@@ -223,6 +223,9 @@ export function SessionScreen({
           >
             Empezar
           </button>
+          <button type="button" className="step back" onClick={onCancel}>
+            Volver
+          </button>
         </div>
       ) : mode.kind === 'ready' ? (
         <div className="ready">

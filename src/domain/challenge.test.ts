@@ -40,8 +40,11 @@ describe('diciembre 2026', () => {
     expect(isRealDate('2026-02-31')).toBe(false)
     expect(isRealDate('2026-12-32')).toBe(false)
     expect(isRealDate('2026-12-1')).toBe(false)
-    expect(countsAsDone(10)).toBe(true)
-    expect(countsAsDone(9)).toBe(false)
+    expect(countsAsDone('eloy', 10)).toBe(true)
+    expect(countsAsDone('alejandro', 9)).toBe(false)
+    expect(countsAsDone('martin', 1)).toBe(true)
+    expect(countsAsDone('martin', 4)).toBe(true)
+    expect(countsAsDone('martin', 0)).toBe(false)
   })
 
   it('arma la fecha en America/Buenos_Aires', () => {
