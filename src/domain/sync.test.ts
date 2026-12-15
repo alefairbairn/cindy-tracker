@@ -69,10 +69,20 @@ describe('applyPendingLogs', () => {
 describe('applyPendingDocument', () => {
   it('dos clientes en días distintos se quedan con los dos', () => {
     const row = [{ id: 'board', logs: { logs: [chule], goals: { eloy: 25 }, revision: 55, goalsUpdatedAt: '2026-12-04T00:00:00.000Z', vaccinations: {} } }]
-    const first = applyPendingDocument(row, { logs: [mine('2026-12-09', '2026-12-09T14:57:44.000Z')], goals: [], vaccinations: [] })
+    const first = applyPendingDocument(row, {
+      logs: [mine('2026-12-09', '2026-12-09T14:57:44.000Z')],
+      goals: [],
+      vaccinations: [],
+      shouts: [],
+    })
     const second = applyPendingDocument(
       { ...first.document, revision: 56 },
-      { logs: [{ athleteId: 'martin', date: '2026-12-08', rounds: 4, updatedAt: '2026-12-08T22:05:22.434Z' }], goals: [], vaccinations: [] },
+      {
+        logs: [{ athleteId: 'martin', date: '2026-12-08', rounds: 4, updatedAt: '2026-12-08T22:05:22.434Z' }],
+        goals: [],
+        vaccinations: [],
+        shouts: [],
+      },
     )
     expect(second.document.logs).toEqual([
       chule,

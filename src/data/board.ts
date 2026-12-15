@@ -8,6 +8,7 @@ import {
   type Goals,
 } from '../domain/logs.ts'
 import type { Vaccinations } from '../domain/vaccinations.ts'
+import type { ShoutMap, ShoutTimes } from '../domain/shouts.ts'
 import {
   applyPendingDocument,
   emptyPending,
@@ -48,6 +49,8 @@ export interface BoardSnapshot {
   goalsUpdatedAt: string
   revision: number
   vaccinations: Vaccinations
+  shouts: ShoutMap
+  shoutTimes: ShoutTimes
   mode: 'local' | 'shared'
   warning: string | null
 }
@@ -60,6 +63,8 @@ export interface SaveResult {
   goalsUpdatedAt: string
   revision: number
   vaccinations: Vaccinations
+  shouts: ShoutMap
+  shoutTimes: ShoutTimes
 }
 
 const WRITE_ATTEMPTS = 5
@@ -89,8 +94,8 @@ function emptyResult(
   io: BoardIO,
   logs: DayLog[],
   goals: Pick<BoardDocument, 'goals' | 'goalsUpdatedAt'>,
-): Pick<BoardDocument, 'logs' | 'goals' | 'goalsUpdatedAt' | 'revision' | 'vaccinations'> {
-  return { logs, ...goals, revision: 0, vaccinations: localVaccinations(io) }
+): Pick<BoardDocument, 'logs' | 'goals' | 'goalsUpdatedAt' | 'revision' | 'vaccinations' | 'shouts' | 'shoutTimes'> {
+  return { logs, ...goals, revision: 0, vaccinations: localVaccinations(io), shouts: {}, shoutTimes: {} }
 }
 
 function pendingOf(io: BoardIO): PendingChanges {

@@ -150,6 +150,10 @@ describe('registros', () => {
     expect(wrapped.goals).toEqual({ alejandro: 18, eloy: 30, martin: 5 })
     expect(parseBoardDocument({ logs: [], goals: { eloy: 25, alejandro: 20 } }).goals).toEqual(DEFAULT_GOALS)
     expect(parseBoardDocument({ logs: [] }).vaccinations).toEqual({})
+    expect(parseBoardDocument({ logs: [] }).shouts).toEqual({})
+    expect(parseBoardDocument({ logs: [painted], shouts: { eloy: { '2': 'https://example.com/a.webm' } } }).shouts).toEqual({
+      eloy: { '2': 'https://example.com/a.webm' },
+    })
     expect(wrapped.goalsUpdatedAt).toBe('2026-12-02T12:00:00.000Z')
     expect(parseBoardDocument([painted]).revision).toBe(0)
     expect(wrapped.revision).toBe(4)
@@ -162,6 +166,8 @@ describe('registros', () => {
       goalsUpdatedAt: '2026-12-02T10:00:00.000Z',
       revision: 0,
       vaccinations: {},
+      shouts: {},
+      shoutTimes: {},
     }
     const newer: BoardDocument = {
       logs: [],
@@ -169,6 +175,8 @@ describe('registros', () => {
       goalsUpdatedAt: '2026-12-02T11:00:00.000Z',
       revision: 0,
       vaccinations: {},
+      shouts: {},
+      shoutTimes: {},
     }
     expect(mergeGoals(older, newer)).toEqual({
       goals: newer.goals,

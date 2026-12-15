@@ -19,24 +19,34 @@ export interface VaccinationChange {
   deleted?: boolean
 }
 
+export interface ShoutChange {
+  person: string
+  series: number
+  url: string
+  updatedAt: string
+}
+
 export interface PendingChanges {
   logs: DayChange[]
   goals: GoalChange[]
   vaccinations: VaccinationChange[]
+  shouts: ShoutChange[]
 }
 
 export function emptyPending(): PendingChanges {
-  return { logs: [], goals: [], vaccinations: [] }
+  return { logs: [], goals: [], vaccinations: [], shouts: [] }
 }
 
 export function withoutApplied(current: PendingChanges, sent: PendingChanges): PendingChanges {
   const logIds = new Set(sent.logs.map((log) => `${logKey(log.athleteId, log.date)}|${log.updatedAt}`))
   const goalIds = new Set(sent.goals.map((goal) => `${goal.athleteId}|${goal.updatedAt}`))
   const shotIds = new Set(sent.vaccinations.map((shot) => `${shot.person}|${shot.date}|${shot.updatedAt}`))
+  const shoutIds = new Set(sent.shouts.map((shout) => `${shout.person}|${shout.series}|${shout.updatedAt}`))
   return {
     logs: current.logs.filter((log) => !logIds.has(`${logKey(log.athleteId, log.date)}|${log.updatedAt}`)),
     goals: current.goals.filter((goal) => !goalIds.has(`${goal.athleteId}|${goal.updatedAt}`)),
     vaccinations: current.vaccinations.filter((shot) => !shotIds.has(`${shot.person}|${shot.date}|${shot.updatedAt}`)),
+    shouts: current.shouts.filter((shout) => !shoutIds.has(`${shout.person}|${shout.series}|${shout.updatedAt}`)),
   }
 }
 
@@ -163,6 +173,32 @@ export function applyPendingVaccinations(
   return { vaccinations: base, changed: true }
 }
 
+/** Por persona y serie gana el updatedAt más nuevo. No borra series que este teléfono no tocó. */
+export function applyPendingShouts(
+  serverShouts: unknown,
+  serverTimes: unknown,
+  pending: readonly ShoutChange[],
+): { shouts: unknown; shoutTimes: unknown; changed: boolean } {
+  if (pending.length === 0) return { shouts: serverShouts, shoutTimes: serverTimes, changed: false }
+  const shouts = recordOf(serverShouts) ? { ...recordOf(serverShouts) } : {}
+  const times = recordOf(serverTimes) ? { ...recordOf(serverTimes) } : {}
+  let changed = false
+  for (const change of pending) {
+    const key = String(change.series)
+    const personShouts = recordOf(shouts[change.person]) ? { ...recordOf(shouts[change.person]) } : {}
+    const personTimes = recordOf(times[change.person]) ? { ...recordOf(times[change.person]) } : {}
+    const remoteAt = typeof personTimes[key] === 'string' ? personTimes[key] : ''
+    if (typeof remoteAt === 'string' && change.updatedAt <= remoteAt) continue
+    personShouts[key] = change.url
+    personTimes[key] = change.updatedAt
+    shouts[change.person] = personShouts
+    times[change.person] = personTimes
+    changed = true
+  }
+  if (!changed) return { shouts: serverShouts, shoutTimes: serverTimes, changed: false }
+  return { shouts, shoutTimes: times, changed: true }
+}
+
 /** El objeto que vive en la columna jsonb, aunque venga envuelto en la fila de Supabase. */
 export function locateBoardDocument(remoteBody: unknown): Record<string, unknown> {
   if (Array.isArray(remoteBody)) {
@@ -184,10 +220,11 @@ export function applyPendingDocument(
   const base = locateBoardDocument(remoteBody)
   const revision = typeof base.revision === 'number' && Number.isInteger(base.revision) && base.revision >= 0 ? base.revision : 0
   const serverLogs = Array.isArray(base.logs) ? base.logs : []
-  const logs = applyPendingLogs(serverLogs, pending.logs)
-  const goals = applyPendingGoals(base.goals, base.goalsUpdatedAt, pending.goals)
-  const vaccinations = applyPendingVaccinations(base.vaccinations, pending.vaccinations)
-  const changed = logs !== serverLogs || goals.changed || vaccinations.changed
+  const logs = applyPendingLogs(serverLogs, pending.logs ?? [])
+  const goals = applyPendingGoals(base.goals, base.goalsUpdatedAt, pending.goals ?? [])
+  const vaccinations = applyPendingVaccinations(base.vaccinations, pending.vaccinations ?? [])
+  const shouts = applyPendingShouts(base.shouts, base.shoutTimes, pending.shouts ?? [])
+  const changed = logs !== serverLogs || goals.changed || vaccinations.changed || shouts.changed
   if (!changed) return { document: base, revision, changed: false }
   return {
     document: {
@@ -196,6 +233,7 @@ export function applyPendingDocument(
       goals: goals.goals,
       goalsUpdatedAt: goals.goalsUpdatedAt,
       vaccinations: vaccinations.vaccinations,
+      ...(shouts.changed ? { shouts: shouts.shouts, shoutTimes: shouts.shoutTimes } : {}),
     },
     revision,
     changed: true,

@@ -1,5 +1,6 @@
 import { ATHLETES, isRealDate, type AthleteId } from './challenge.ts'
 import { parseVaccinations, type Vaccinations } from './vaccinations.ts'
+import { parseShoutMap, parseShoutTimes, type ShoutMap, type ShoutTimes } from './shouts.ts'
 
 export interface DayLog {
   athleteId: AthleteId
@@ -20,6 +21,8 @@ export interface BoardDocument {
   /** Número de la última escritura que este documento ya incluye. 0 si el jsonb todavía no lo trae. */
   revision: number
   vaccinations: Vaccinations
+  shouts: ShoutMap
+  shoutTimes: ShoutTimes
 }
 
 export type SaveDayError = 'date-out-of-range' | 'rounds-invalid' | 'date-taken'
@@ -84,7 +87,7 @@ function parseGoals(value: unknown): Goals {
 }
 
 function emptyDocument(logs: DayLog[] = []): BoardDocument {
-  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '', revision: 0, vaccinations: {} }
+  return { logs, goals: { ...DEFAULT_GOALS }, goalsUpdatedAt: '', revision: 0, vaccinations: {}, shouts: {}, shoutTimes: {} }
 }
 
 function parseRevision(value: unknown): number {
@@ -104,6 +107,8 @@ export function parseBoardDocument(value: unknown): BoardDocument {
     goalsUpdatedAt,
     revision: parseRevision(record.revision),
     vaccinations: parseVaccinations(record.vaccinations),
+    shouts: parseShoutMap(record.shouts),
+    shoutTimes: parseShoutTimes(record.shoutTimes),
   }
 }
 

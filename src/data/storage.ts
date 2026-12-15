@@ -1,7 +1,7 @@
 import { parseBoardDocument, parseLogList, type BoardDocument, type DayLog, type Goals } from '../domain/logs.ts'
 import type { Vaccinations } from '../domain/vaccinations.ts'
 import { normalizeStoreUrl } from './storeUrl.ts'
-import { readSupabaseBoard, readSupabaseConfig, writeSupabaseBoard } from './supabase.ts'
+import { readSupabaseBoard, readSupabaseConfig, uploadShoutObject, writeSupabaseBoard } from './supabase.ts'
 import type { BoardIO } from './board.ts'
 import { emptyPending, type PendingChanges } from '../domain/sync.ts'
 
@@ -72,6 +72,7 @@ export function readPendingChanges(): PendingChanges {
       logs: Array.isArray(parsed.logs) ? parsed.logs : [],
       goals: Array.isArray(parsed.goals) ? parsed.goals : [],
       vaccinations: Array.isArray(parsed.vaccinations) ? parsed.vaccinations : [],
+      shouts: Array.isArray(parsed.shouts) ? parsed.shouts : [],
     }
   } catch {
     return emptyPending()
@@ -88,7 +89,11 @@ export function writePendingChanges(pending: PendingChanges): void {
  * Si no, VITE_SHARED_STORE_URL hace GET y PUT de `{ logs }`.
  * Si el remoto no responde, queda la copia de este teléfono.
  */
-export function createBrowserIO(): { io: BoardIO; configWarning: string | null } {
+export interface ShoutUpload {
+  (input: { person: string; series: number; blob: Blob; contentType: string; ext: string; stamp: number }): Promise<string>
+}
+
+export function createBrowserIO(): { io: BoardIO; configWarning: string | null; uploadShout: ShoutUpload | null } {
   const io: BoardIO = {
     readLocal: readLocalLogs,
     writeLocal: writeLocalLogs,
@@ -106,12 +111,14 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
   })
-  if (supabase.warning) return { io, configWarning: supabase.warning }
+  if (supabase.warning) return { io, configWarning: supabase.warning, uploadShout: null }
   if (supabase.config) {
     const config = supabase.config
     io.readRemote = () => readSupabaseBoard(config)
     io.writeRemote = (document, expectedRevision) => writeSupabaseBoard(config, document, expectedRevision)
-    return { io, configWarning: null }
+    const uploadShout: ShoutUpload = (input) =>
+      uploadShoutObject(config, input.person, input.series, input.blob, input.contentType, input.ext, input.stamp)
+    return { io, configWarning: null, uploadShout }
   }
 
   const raw = import.meta.env.VITE_SHARED_STORE_URL
@@ -119,12 +126,13 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
   const trimmed = (text ?? '').trim()
   const url = normalizeStoreUrl(text)
 
-  if (!trimmed) return { io, configWarning: null }
+  if (!trimmed) return { io, configWarning: null, uploadShout: null }
   if (!url) {
     return {
       io,
       configWarning:
         'VITE_SHARED_STORE_URL no es una URL http(s). Sigo guardando en este teléfono.',
+      uploadShout: null,
     }
   }
 
@@ -151,5 +159,5 @@ export function createBrowserIO(): { io: BoardIO; configWarning: string | null }
     if (!response.ok) throw new Error(`PUT ${response.status}`)
   }
 
-  return { io, configWarning: null }
+  return { io, configWarning: null, uploadShout: null }
 }

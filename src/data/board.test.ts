@@ -5,7 +5,7 @@ import type { DayLog } from '../domain/logs.ts'
 import type { PendingChanges } from '../domain/sync.ts'
 
 function changes(logs: DayLog[]): PendingChanges {
-  return { logs, goals: [], vaccinations: [] }
+  return { logs, goals: [], vaccinations: [], shouts: [] }
 }
 
 const eloy: DayLog = {
@@ -71,6 +71,8 @@ describe('capa de datos', () => {
       warning: null,
       revision: 0,
       vaccinations: {},
+      shouts: {},
+      shoutTimes: {},
     })
     const saved = await saveBoard(env.io, changes([eloy, alejandroNewer]))
     expect(saved).toMatchObject({ ok: true, warning: null, logs: [alejandroNewer, eloy] })
@@ -146,6 +148,7 @@ describe('capa de datos', () => {
       logs: [],
       goals: [{ athleteId: 'eloy', value: 22, updatedAt: '2026-12-02T12:00:00.000Z' }],
       vaccinations: [],
+      shouts: [],
     })
     expect(saved.logs).toEqual([eloy])
     expect(saved.goals).toEqual({ eloy: 22, alejandro: 20, martin: 5 })

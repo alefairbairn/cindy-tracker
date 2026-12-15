@@ -14,6 +14,7 @@ import {
   workoutStart,
 } from './timer.ts'
 import { ATHLETES } from './challenge.ts'
+import { shoutForSeries } from './shouts.ts'
 import { saveDay } from './logs.ts'
 import { roundsForEdit } from './stats.ts'
 import type { DayLog } from './logs.ts'
@@ -69,32 +70,31 @@ describe('timer de 20 minutos', () => {
     expect(roundsAfterSession('finished', 8)).toBe(8)
   })
 
-  it('avisa 3-2-1 y el arranque desde la serie 2, y el grito solo en la segunda', () => {
+  it('avisa 3-2-1 desde la serie 2 y deja un lugar para el grito en cada arranque', () => {
     expect(COUNTDOWN_BEEP).toEqual({ hz: 880, ms: 150 })
     expect(SERIES_BEEP).toEqual({ hz: 1320, ms: 500 })
     const start = intervalMs(12)
     const opening = cuesBetween(12, -1, start)
-    expect(opening.map((cue) => cue.kind)).toEqual(['tick', 'tick', 'tick', 'series', 'segundita'])
-    expect(opening.map((cue) => cue.at)).toEqual([start - 3000, start - 2000, start - 1000, start, start])
+    expect(opening.map((cue) => cue.kind)).toEqual(['shout', 'tick', 'tick', 'tick', 'series', 'shout'])
+    expect(opening.map((cue) => cue.at)).toEqual([0, start - 3000, start - 2000, start - 1000, start, start])
     const third = start * 2
     const next = cuesBetween(12, start, third)
-    expect(next.map((cue) => cue.kind)).toEqual(['tick', 'tick', 'tick', 'series'])
-    expect(next.some((cue) => cue.kind === 'segundita')).toBe(false)
-    expect(cuesBetween(12, -1, 2_999)).toEqual([])
-    expect(workoutCues(1)).toEqual([])
-    const once = workoutCues(12).filter((cue) => cue.kind === 'segundita')
-    expect(once).toEqual([{ at: start, kind: 'segundita' }])
+    expect(next.map((cue) => cue.kind)).toEqual(['tick', 'tick', 'tick', 'series', 'shout'])
+    expect(cuesBetween(12, -1, 2_999)).toEqual([{ at: 0, kind: 'shout', series: 1 }])
+    expect(workoutCues(1)).toEqual([{ at: 0, kind: 'shout', series: 1 }])
+    const shouts = workoutCues(12).filter((cue) => cue.kind === 'shout')
+    expect(shouts).toHaveLength(12)
+    expect(shouts[1]).toEqual({ at: start, kind: 'shout', series: 2 })
   })
 
-  it('la segundita de la serie 2 suena igual para Pepe, Chule y Tincho', () => {
-    const start = intervalMs(12)
+  it('la serie 2 cae en la segundita para Pepe, Chule y Tincho si no hay grito', () => {
     expect(ATHLETES.map((athlete) => athlete.id)).toEqual(['eloy', 'alejandro', 'martin'])
     for (const athlete of ATHLETES) {
-      const cues = cuesBetween(12, start - 1, start).filter((cue) => cue.kind === 'segundita')
-      expect({ athleteId: athlete.id, cues }).toEqual({
-        athleteId: athlete.id,
-        cues: [{ at: start, kind: 'segundita' }],
-      })
+      expect(shoutForSeries({}, athlete.id, 2, 'segundita.mp3')).toBe('segundita.mp3')
+      expect(shoutForSeries({}, athlete.id, 1, 'segundita.mp3')).toBeNull()
+      expect(shoutForSeries({ [athlete.id]: { '3': 'https://example.com/grito.webm' } }, athlete.id, 3, 'segundita.mp3')).toBe(
+        'https://example.com/grito.webm',
+      )
     }
   })
 })

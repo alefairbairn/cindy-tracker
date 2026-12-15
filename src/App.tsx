@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { APP_SUBTITLE, APP_TITLE, ATHLETES, advanceToday, athleteById, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
 import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals } from './domain/logs.ts'
 import { activeVaccinations, clearVaccinations, setVaccination, type Vaccinations } from './domain/vaccinations.ts'
-import { emptyPending, logKey, withoutApplied, type DayChange, type PendingChanges } from './domain/sync.ts'
+import { emptyPending, logKey, withoutApplied, type DayChange, type PendingChanges, type ShoutChange } from './domain/sync.ts'
+import type { ShoutMap, ShoutTimes } from './domain/shouts.ts'
 import { shouldReloadForBundle } from './data/bundle.ts'
 import { roundsForEdit } from './domain/stats.ts'
 import { commitSnapshot, loadBoard, saveBoard, saveCelebration, shouldApplyRemoteSnapshot, type BoardSnapshot } from './data/board.ts'
@@ -10,6 +11,7 @@ import { createBrowserIO, LOG_STORAGE_KEY } from './data/storage.ts'
 import { AthleteColumn } from './components/AthleteColumn.tsx'
 import { PlateShatter } from './components/PlateShatter.tsx'
 import { SessionScreen } from './components/SessionScreen.tsx'
+import { ShoutRecorder } from './components/ShoutRecorder.tsx'
 
 function plateOf(id: AthleteId): PlateTone {
   return athleteById(id).plate
@@ -20,10 +22,15 @@ export default function App() {
 }
 
 function Board() {
-  const [io] = useState(() => createBrowserIO().io)
+  const [browser] = useState(() => createBrowserIO())
+  const { io, uploadShout } = browser
   const [logs, setLogs] = useState<DayLog[] | null>(null)
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS)
   const [vaccinations, setVaccinations] = useState<Vaccinations>({})
+  const [shouts, setShouts] = useState<ShoutMap>({})
+  const [, setShoutTimes] = useState<ShoutTimes>({})
+  const [recording, setRecording] = useState(false)
+  const [savingShout, setSavingShout] = useState(false)
   const [mode, setMode] = useState<'local' | 'shared'>('local')
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
@@ -51,6 +58,8 @@ function Board() {
       setLogs(snapshot.logs)
       setGoals(snapshot.goals)
       setVaccinations(snapshot.vaccinations)
+      setShouts(snapshot.shouts)
+      setShoutTimes(snapshot.shoutTimes)
       setMode(snapshot.mode)
       setWarning(snapshot.warning)
     },
@@ -102,6 +111,8 @@ function Board() {
         setLogs(document.logs)
         setGoals(document.goals)
         setVaccinations(document.vaccinations)
+        setShouts(document.shouts)
+        setShoutTimes(document.shoutTimes)
       } catch {
         // Otra pestaña escribió algo que no es la pizarra.
       }
@@ -143,6 +154,17 @@ function Board() {
     return io.readPending?.() ?? emptyPending()
   }
 
+  function noteShout(entry: ShoutChange) {
+    const current = readPending()
+    io.writePending?.({
+      ...current,
+      shouts: [
+        ...current.shouts.filter((shout) => !(shout.person === entry.person && shout.series === entry.series)),
+        entry,
+      ],
+    })
+  }
+
   function noteLog(entry: DayChange) {
     const current = readPending()
     const key = logKey(entry.athleteId, entry.date)
@@ -169,6 +191,8 @@ function Board() {
       setLogs(saved.logs)
       setGoals(saved.goals)
       setVaccinations(saved.vaccinations)
+      setShouts(saved.shouts)
+      setShoutTimes(saved.shoutTimes)
       if (!saveCelebration(saved)) {
         setWarning(saved.warning)
         return
@@ -247,6 +271,42 @@ function Board() {
     await persist(logs, null)
   }
 
+  async function onSaveShout(input: {
+    people: string[]
+    series: number
+    blob: Blob
+    contentType: string
+    ext: string
+  }) {
+    if (!logs) return
+    if (!uploadShout) {
+      setWarning('Para guardar el grito hace falta Supabase en este sitio.')
+      return
+    }
+    setSavingShout(true)
+    try {
+      const stamp = Date.now()
+      const updatedAt = new Date(stamp).toISOString()
+      for (const person of input.people) {
+        const url = await uploadShout({
+          person,
+          series: input.series,
+          blob: input.blob,
+          contentType: input.contentType,
+          ext: input.ext,
+          stamp,
+        })
+        noteShout({ person, series: input.series, url, updatedAt })
+      }
+      await persist(logs, null)
+      setRecording(false)
+    } catch (error) {
+      setWarning(error instanceof Error ? error.message : 'No pude guardar el grito.')
+    } finally {
+      setSavingShout(false)
+    }
+  }
+
   const session = sessionId && logs ? athleteById(sessionId) : null
 
   return (
@@ -256,6 +316,7 @@ function Board() {
           athlete={session}
           today={today}
           initialRounds={roundsForEdit(logs ?? [], session.id, today)}
+          shouts={shouts}
           onCancel={() => setSessionId(null)}
           onFinish={(rounds) => {
             const date = todayISO()
@@ -272,6 +333,12 @@ function Board() {
             <p className="sync-warning" role="status">
               {warning}
             </p>
+          ) : null}
+          <button type="button" className="primary log-btn shout-open" onClick={() => setRecording((open) => !open)}>
+            Grabar grito
+          </button>
+          {recording ? (
+            <ShoutRecorder shouts={shouts} busy={savingShout} onClose={() => setRecording(false)} onSave={onSaveShout} />
           ) : null}
           {logs ? (
             <div className="panels">
