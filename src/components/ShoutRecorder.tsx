@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { preferAmbientSession, releaseTracks } from '../audio/mix.ts'
 import { playUrl } from '../audio/shout.ts'
 import { ATHLETES } from '../domain/challenge.ts'
 import { peopleForShout, pickRecorderFormat, type ShoutMap } from '../domain/shouts.ts'
@@ -48,7 +49,9 @@ export function ShoutRecorder({
     return () => {
       const recorder = recorderRef.current
       if (recorder && recorder.state !== 'inactive') recorder.stop()
-      streamRef.current?.getTracks().forEach((track) => track.stop())
+      releaseTracks(streamRef.current)
+      streamRef.current = null
+      preferAmbientSession()
     }
   }, [])
 
@@ -91,7 +94,9 @@ export function ShoutRecorder({
         if (event.data.size > 0) chunks.push(event.data)
       }
       recorder.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop())
+        releaseTracks(stream)
+        if (streamRef.current === stream) streamRef.current = null
+        preferAmbientSession()
         setRecording(false)
         const recorded = new Blob(chunks, { type: chosen.contentType })
         if (recorded.size === 0) {
@@ -110,6 +115,9 @@ export function ShoutRecorder({
       setRecording(true)
       recorder.start()
     } catch {
+      releaseTracks(streamRef.current)
+      streamRef.current = null
+      preferAmbientSession()
       setNote('No pude usar el micrófono.')
     }
   }

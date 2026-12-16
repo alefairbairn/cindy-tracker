@@ -6,38 +6,54 @@ describe('vacuna.mp3', () => {
     expect(VACUNA_SRC).toBe(`${import.meta.env.BASE_URL}sounds/vacuna.mp3`)
   })
 
-  it('un toque arranca desde cero y un rechazo no rompe', async () => {
-    const created: FakeAudio[] = []
-
+  it('suena por Web Audio, vuelve a cero si se toca de nuevo y no usa un elemento de medios', async () => {
+    const sources: Array<{ start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn>; connect: ReturnType<typeof vi.fn>; buffer: unknown; onended: (() => void) | null }> = []
+    const audioCalls: string[] = []
     class FakeAudio {
-      preload = ''
-      currentTime = 4
-      src: string
-      play = vi.fn(() => Promise.reject(new Error('blocked')))
-      pause = vi.fn()
-
       constructor(src: string) {
-        this.src = src
-        created.push(this)
+        audioCalls.push(src)
       }
     }
-
+    const ctx = {
+      sampleRate: 8000,
+      currentTime: 0,
+      state: 'suspended',
+      destination: {},
+      resume: vi.fn(async () => {
+        ctx.state = 'running'
+      }),
+      createBuffer: vi.fn(() => ({})),
+      createBufferSource: vi.fn(() => {
+        const source = { start: vi.fn(), stop: vi.fn(), connect: vi.fn(), buffer: null as unknown, onended: null as (() => void) | null }
+        sources.push(source)
+        return source
+      }),
+      decodeAudioData: vi.fn(async () => ({ duration: 4 })),
+    }
+    const metadata = vi.fn()
+    vi.stubGlobal('navigator', { mediaSession: { set metadata(value: unknown) { metadata(value) } } })
     vi.stubGlobal('Audio', FakeAudio)
+    vi.stubGlobal('AudioContext', function AudioContext() {
+      return ctx
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })),
+    )
     vi.resetModules()
     const { playVacuna } = await import('./shout.ts')
-    const clip = created.find((audio) => audio.src.endsWith('sounds/vacuna.mp3'))
-    expect(clip?.preload).toBe('auto')
 
     expect(() => playVacuna()).not.toThrow()
-    expect(clip?.currentTime).toBe(0)
-    expect(clip?.play).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(sources.length).toBeGreaterThan(0))
+    const started = sources.filter((source) => source.start.mock.calls.length > 0)
+    expect(started.length).toBeGreaterThan(0)
+    expect(audioCalls).toEqual([])
+    expect(metadata).not.toHaveBeenCalled()
 
-    if (clip) clip.currentTime = 2.4
     playVacuna()
-    expect(clip?.currentTime).toBe(0)
-    expect(clip?.play).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(sources.filter((source) => source.buffer).length).toBeGreaterThan(1))
+    expect(started[0]?.stop).toHaveBeenCalled()
 
-    await Promise.resolve()
     vi.unstubAllGlobals()
     vi.resetModules()
   })

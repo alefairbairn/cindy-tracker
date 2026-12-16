@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playTone } from '../audio/mix.ts'
 import { playUrl, SEGUNDITA_SRC, unlockShout, unlockUrls } from '../audio/shout.ts'
 import type { Athlete } from '../domain/challenge.ts'
 import { shoutForSeries, type ShoutMap } from '../domain/shouts.ts'
@@ -22,18 +23,7 @@ type WakeLock = { release: () => Promise<void> }
 
 function tone(frequency: number, seconds: number) {
   try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.value = frequency
-    gain.gain.setValueAtTime(0.08, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + seconds)
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + seconds)
-    osc.onended = () => void ctx.close()
+    playTone(frequency, seconds)
   } catch {
     // El beep es opcional si el navegador bloquea el audio.
   }
@@ -41,18 +31,7 @@ function tone(frequency: number, seconds: number) {
 
 function cue() {
   try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.08, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18)
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start()
-    osc.stop(ctx.currentTime + 0.2)
-    osc.onended = () => void ctx.close()
+    playTone(880, 0.18)
   } catch {
     // El beep es opcional si el navegador bloquea el audio.
   }
