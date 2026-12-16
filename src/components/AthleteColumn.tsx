@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { playVacuna } from '../audio/shout.ts'
 import { canEditDay, dateForManualSave, monthGrid, type Athlete, type CalendarCell } from '../domain/challenge.ts'
-import { countedDates, monthHighlights, monthStats, percentToward, roundsForEdit } from '../domain/stats.ts'
+import { countedDates, monthHighlights, roundsForEdit } from '../domain/stats.ts'
 import type { DayLog } from '../domain/logs.ts'
 import type { DayHighlight } from '../domain/stats.ts'
 import { activeVaccinations, type Vaccination } from '../domain/vaccinations.ts'
@@ -47,7 +47,6 @@ export function AthleteColumn({
   onClearVaccination,
 }: AthleteColumnProps) {
   const counted = countedDates(logs, athlete.id, month)
-  const stats = monthStats(logs, athlete.id, month)
   const cells = monthGrid(today, counted, month)
   const highlights = monthHighlights(logs, athlete.id, month)
   const [edit, setEdit] = useState<{ date: string; rounds: number; live: boolean } | null>(null)
@@ -164,9 +163,6 @@ export function AthleteColumn({
         </button>
       ) : null}
       {vaxPicking ? <p className="vax-hint">Tocá el día en el calendario.</p> : null}
-      <p className="fact">
-        {stats.rounds} rondas · {percentToward(stats.days, goal)}%
-      </p>
       <p className="fact">Récord {highlights.record ? formatFact(highlights.record) : '—'}</p>
       <p className="fact">Último {highlights.last ? formatFact(highlights.last) : '—'}</p>
     </section>
