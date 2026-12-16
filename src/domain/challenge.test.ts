@@ -8,7 +8,10 @@ import {
   defaultLogDate,
   formatDay,
   isRealDate,
+  formatMonth,
   monthGrid,
+  monthOf,
+  shiftMonth,
   roundLabel,
   advanceToday,
   todayISO,
@@ -86,6 +89,22 @@ describe('diciembre 2026', () => {
     expect(todayCell?.mark).toBe('done')
     expect(todayCell?.today).toBe(true)
     expect(paintedToday.find((cell) => cell?.day === 3)?.today).toBe(false)
+  })
+
+  it('cambia de mes sin pasar del mes de hoy', () => {
+    expect(monthOf('2026-12-16')).toBe('2026-12')
+    expect(shiftMonth('2026-12', -1)).toBe('2026-11')
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12')
+    expect(formatMonth('2026-12')).toBe('diciembre 2026')
+    expect(formatMonth('2026-11')).toBe('noviembre 2026')
+    const november = monthGrid('2026-12-16', new Set(['2026-11-02', '2026-12-01']), '2026-11')
+    expect(november.find((cell) => cell?.date === '2026-11-02')?.mark).toBe('done')
+    expect(november.find((cell) => cell?.date === '2026-12-01')).toBeUndefined()
+    expect(november.every((cell) => !cell || cell.mark !== 'future')).toBe(true)
+    const december = monthGrid('2026-12-16', new Set(['2026-12-01']))
+    expect(december.find((cell) => cell?.date === '2026-12-01')?.mark).toBe('done')
+    expect(december.find((cell) => cell?.date === '2026-12-16')?.mark).toBe('today')
+    expect(december.find((cell) => cell?.date === '2026-12-17')?.mark).toBe('future')
   })
 
   it('hoy se anota a mano y la fecha se toma al guardar', () => {

@@ -63,6 +63,16 @@ export function monthHighlights(
   }
 }
 
+export function monthStats(
+  logs: DayLog[],
+  athleteId: AthleteId,
+  month: string,
+): { days: number; rounds: number } {
+  let rounds = 0
+  for (const log of indexByDay(logs, athleteId, month).values()) rounds += log.rounds
+  return { days: countedDates(logs, athleteId, month).size, rounds }
+}
+
 export function countedDates(logs: DayLog[], athleteId: AthleteId, month: string): Set<string> {
   const dates = new Set<string>()
   for (const log of indexByDay(logs, athleteId, month).values()) {

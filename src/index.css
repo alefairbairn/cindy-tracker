@@ -72,6 +72,27 @@ h1 {
   text-transform: none;
 }
 
+.month-nav {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 22rem;
+  margin: 0.9rem auto 0;
+}
+
+.month-nav p {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-mark);
+  font-size: clamp(1.15rem, 5vw, 1.5rem);
+  text-transform: none;
+}
+
+.month-nav .mini:disabled {
+  opacity: 0.35;
+}
+
 .shout-open { max-width: 18rem; margin: 1.2rem auto 0; display: block; }
 
 .shout-sheet {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { APP_SUBTITLE, APP_TITLE, ATHLETES, advanceToday, athleteById, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
+import { APP_SUBTITLE, APP_TITLE, ATHLETES, advanceToday, athleteById, formatMonth, monthOf, shiftMonth, TODAY_ROLL_MS, todayISO, type AthleteId, type PlateTone } from './domain/challenge.ts'
 import { clearDay, DEFAULT_GOALS, parseBoardDocument, saveDay, type DayLog, type Goals } from './domain/logs.ts'
 import { activeVaccinations, clearVaccinations, setVaccination, type Vaccinations } from './domain/vaccinations.ts'
 import { emptyPending, logKey, withoutApplied, type DayChange, type PendingChanges, type ShoutChange } from './domain/sync.ts'
@@ -34,6 +34,7 @@ function Board() {
   const [mode, setMode] = useState<'local' | 'shared'>('local')
   const [fx, setFx] = useState<{ id: number; tone: PlateTone }>({ id: 0, tone: 'red' })
   const [today, setToday] = useState(() => todayISO())
+  const [month, setMonth] = useState(() => monthOf(todayISO()))
   const [warning, setWarning] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<AthleteId | null>(null)
   const saving = useRef(false)
@@ -140,6 +141,8 @@ function Board() {
   useEffect(() => {
     document.title = APP_TITLE
   }, [])
+
+  const viewedMonth = month > monthOf(today) ? monthOf(today) : month
 
   useEffect(() => {
     if (mode !== 'shared') return
@@ -334,6 +337,21 @@ function Board() {
               {warning}
             </p>
           ) : null}
+          <nav className="month-nav" aria-label="Mes">
+            <button type="button" className="mini" aria-label="Mes anterior" onClick={() => setMonth(shiftMonth(viewedMonth, -1))}>
+              ‹
+            </button>
+            <p>{formatMonth(viewedMonth)}</p>
+            <button
+              type="button"
+              className="mini"
+              aria-label="Mes siguiente"
+              disabled={viewedMonth >= monthOf(today)}
+              onClick={() => setMonth(shiftMonth(viewedMonth, 1))}
+            >
+              ›
+            </button>
+          </nav>
           <button type="button" className="primary log-btn shout-open" onClick={() => setRecording((open) => !open)}>
             Grabar grito
           </button>
@@ -347,6 +365,7 @@ function Board() {
                   key={athlete.id}
                   athlete={athlete}
                   today={today}
+                  month={viewedMonth}
                   logs={logs}
                   onSave={(date, rounds) => void onSave(athlete.id, date, rounds)}
                   onClear={(date) => void onClear(athlete.id, date)}

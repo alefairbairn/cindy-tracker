@@ -113,14 +113,45 @@ export function dateForManualSave(editingToday: boolean, openedDate: string, now
   return editingToday ? todayISO(now) : openedDate
 }
 
-export function monthGrid(today: string, counted: ReadonlySet<string>): Array<CalendarCell | null> {
-  const [year, month] = today.split('-').map(Number)
-  const first = new Date(year, month - 1, 1)
-  const days = new Date(year, month, 0).getDate()
+const MONTH_NAMES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+] as const
+
+export function monthOf(iso: string): string {
+  return iso.slice(0, 7)
+}
+
+export function shiftMonth(month: string, delta: number): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const date = new Date(year, monthNumber - 1 + delta, 1)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
+export function formatMonth(month: string): string {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return `${MONTH_NAMES[monthNumber - 1] ?? 'mes'} ${year}`
+}
+
+export function monthGrid(today: string, counted: ReadonlySet<string>, month = monthOf(today)): Array<CalendarCell | null> {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const monthIndex = monthNumber - 1
+  const first = new Date(year, monthIndex, 1)
+  const days = new Date(year, monthNumber, 0).getDate()
   const lead = (first.getDay() + 6) % 7
   const cells: Array<CalendarCell | null> = Array.from({ length: lead }, () => null)
   for (let day = 1; day <= days; day += 1) {
-    const date = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+    const date = `${year}-${String(monthNumber).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     let mark: DayMark
     if (date > today) mark = 'future'
     else if (counted.has(date)) mark = 'done'

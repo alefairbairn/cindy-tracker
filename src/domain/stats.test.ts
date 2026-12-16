@@ -4,6 +4,7 @@ import {
   athleteStats,
   chalkComment,
   countedDates,
+  monthStats,
   currentStreak,
   lastLoggedRounds,
   longestStreak,
@@ -130,6 +131,22 @@ describe('porcentaje y rachas', () => {
     expect(tinchoCounted.size).toBe(1)
     expect(monthGrid('2026-12-08', tinchoCounted).find((cell) => cell?.date === '2026-12-08')?.mark).toBe('done')
     expect([...countedDates([log({ athleteId: 'eloy', date: '2026-12-08', rounds: 4 })], 'eloy', '2026-12')]).toEqual([])
+    expect(monthStats(tincho, 'martin', '2026-12')).toEqual({ days: 1, rounds: 4 })
+    expect(monthStats([log({ athleteId: 'eloy', date: '2026-12-08', rounds: 4 })], 'eloy', '2026-12')).toEqual({
+      days: 0,
+      rounds: 4,
+    })
+    expect(
+      monthStats(
+        [
+          log({ athleteId: 'alejandro', date: '2026-11-03', rounds: 12 }),
+          log({ athleteId: 'alejandro', date: '2026-12-01', rounds: 12 }),
+          log({ athleteId: 'alejandro', date: '2026-12-02', rounds: 11 }),
+        ],
+        'alejandro',
+        '2026-11',
+      ),
+    ).toEqual({ days: 1, rounds: 12 })
     expect(monthHighlights(tincho, 'martin', '2026-12')).toEqual({
       record: { date: '2026-12-08', rounds: 4 },
       last: null,
