@@ -337,6 +337,9 @@ function Board() {
               {warning}
             </p>
           ) : null}
+          <button type="button" className="primary log-btn shout-open" onClick={() => setRecording((open) => !open)}>
+            Grabar grito de guerra
+          </button>
           <nav className="month-nav" aria-label="Mes">
             <button type="button" className="mini" aria-label="Mes anterior" onClick={() => setMonth(shiftMonth(viewedMonth, -1))}>
               ‹
@@ -352,9 +355,6 @@ function Board() {
               ›
             </button>
           </nav>
-          <button type="button" className="primary log-btn shout-open" onClick={() => setRecording((open) => !open)}>
-            Grabar grito
-          </button>
           {recording ? (
             <ShoutRecorder shouts={shouts} busy={savingShout} onClose={() => setRecording(false)} onSave={onSaveShout} />
           ) : null}

@@ -93,7 +93,7 @@ h1 {
   opacity: 0.35;
 }
 
-.shout-open { max-width: 18rem; margin: 1.2rem auto 0; display: block; }
+.shout-open { max-width: 22rem; margin: 0.9rem auto 0; display: block; }
 
 .shout-sheet {
   margin-top: 1rem;
@@ -254,6 +254,12 @@ h2 {
   line-height: 1.15;
   padding: 0.75rem 0.8rem;
   box-shadow: 0 3px 0 #5c0000;
+}
+
+.log-btn.shout-open {
+  background: #e6e1d6;
+  color: #1a140f;
+  box-shadow: 0 3px 0 #6d675e;
 }
 
 .panel[data-plate="blue"] .log-btn,
